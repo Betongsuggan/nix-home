@@ -10,6 +10,17 @@ let
   # Tailnet-only HTTPS vhost on controller fronting the wake-proxy → Ollama
   # on home-desktop. See modules/ai-server/SPEC.md.
   ollamaBase = "https://llm.rydback.net";
+  # Claude Code plugin hooks are node scripts guarded by `command -v node ||
+  # exit 0`, so without node they silently do nothing. Suffixed, so a
+  # project's own node (dev shell, node.enable) still wins
+  claude-code = pkgs.symlinkJoin {
+    name = "claude-code-with-node";
+    paths = [ pkgs.unstable.claude-code ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/claude --suffix PATH : ${makeBinPath [ pkgs.nodejs-slim ]}
+    '';
+  };
 in
 {
   options.my.development = {
@@ -50,7 +61,7 @@ in
       ]
       ++ [
         # AI tools (opencode is configured via programs.opencode below)
-        unstable.claude-code
+        claude-code
       ]
       ++ optionals cfg.python.enable [
         python3
