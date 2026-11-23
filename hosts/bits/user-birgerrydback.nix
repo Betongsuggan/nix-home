@@ -54,6 +54,8 @@
       height = 1200;
     };
     fps = 60;
+    # Through Steam, so the Steam Controller reaches the stream as a gamepad
+    steam = true;
   };
   my.printing-3d = {
     enable = true;

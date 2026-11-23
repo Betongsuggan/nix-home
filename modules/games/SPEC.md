@@ -474,6 +474,7 @@ The first launch downloads the vendor installer to `~/.cache/wine-apps/` and run
 - `options.nix` — every `my.games.*` option
 - `mangohud.nix` — the overlay
 - `wine-apps.nix` — `wineApps`: per-app umu/Proton-GE launcher commands and their presets
+- `steam-launch.nix` — shell that starts a command through its Steam shortcut (adds it with `steam-shortcut.py` if missing); used by `wineApps` and by `my.game-streaming.client.steam`
 - `emulation.nix` — RetroArch, standalone emulators, the Switch emulator and helpers, and the per-ROM Steam shortcuts (these share one set of derived paths and launch commands)
 - `switch-quit-listener.py`, `add-shortcuts.py` — the Python helpers, filled in via `replaceVars` / called with the generated manifest
 

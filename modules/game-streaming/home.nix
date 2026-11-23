@@ -61,6 +61,41 @@ let
 
   moonlightConfig = lib.generators.toINI { } { General = moonlightSettings; };
 
+  # client.steam: `moonlight` (and with it the desktop entry) starts Moonlight
+  # through a Steam shortcut. What the shortcut runs is moonlight-run, on
+  # XWayland: Steam is an X client and only switches to the shortcut's
+  # controller layout when a window of the process it launched has X focus.
+  # As a native Wayland window Moonlight never does, and Steam stays on the
+  # desktop layout (mouse and keys instead of a gamepad).
+  moonlightRun = pkgs.writeShellScriptBin "moonlight-run" ''
+    export QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11
+    exec ${pkgs.moonlight-qt}/bin/moonlight "$@"
+  '';
+
+  moonlightViaSteam = pkgs.writeShellApplication {
+    name = "moonlight";
+    runtimeInputs = [ pkgs.procps ];
+    text = ''
+      # A shortcut launch can't carry arguments (`moonlight stream <host> <app>`)
+      [ "$#" -eq 0 ] || exec ${pkgs.moonlight-qt}/bin/moonlight "$@"
+    ''
+    + import ../games/steam-launch.nix { inherit lib pkgs; } {
+      run = "${config.home.profileDirectory}/bin/moonlight-run";
+      displayName = "Moonlight";
+    };
+  };
+
+  # moonlight-qt with its `moonlight` replaced by the one that goes through
+  # Steam; the desktop entry and icons stay
+  moonlightPackage = pkgs.symlinkJoin {
+    name = "moonlight-via-steam";
+    paths = [ pkgs.moonlight-qt ];
+    postBuild = ''
+      rm $out/bin/moonlight
+      ln -s ${moonlightViaSteam}/bin/moonlight ${moonlightRun}/bin/moonlight-run $out/bin/
+    '';
+  };
+
 in
 {
   options.my.game-streaming = {
@@ -142,11 +177,23 @@ in
         default = false;
         description = "Show performance overlay by default";
       };
+
+      steam = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Start Moonlight through a Steam shortcut (added on first launch), so
+          Steam Input turns a controller that has no gamepad mode of its own
+          (the Steam Controller) into the gamepad Moonlight forwards. Needs
+          Steam on the host. Moonlight then runs on XWayland, which costs HDR
+          on the client.
+        '';
+      };
     };
   };
 
   config = mkIf cfg.client.enable {
-    home.packages = [ pkgs.moonlight-qt ];
+    home.packages = [ (if cfg.client.steam then moonlightPackage else pkgs.moonlight-qt) ];
 
     # Moonlight keeps pairing data and its own settings in the same file, so it
     # must stay writable: merge the declared [General] keys into it on every
