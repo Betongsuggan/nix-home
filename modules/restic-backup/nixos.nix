@@ -64,7 +64,10 @@ let
         || { echo "restic ${name}: latest snapshot is $age days old" >&2; exit 1; }
       tmp=$(${pkgs.coreutils}/bin/mktemp -d /var/lib/restic/verify-${name}.XXXXXX)
       trap '${pkgs.coreutils}/bin/rm -rf "$tmp"' EXIT
-      ${restic} restore latest --verify --target "$tmp" --path ${escapeShellArg cfg.verify.restorePath}
+      # --path only picks the snapshot (the latest that has the path);
+      # --include is what limits the restore to it
+      ${restic} restore latest --verify --target "$tmp" \
+        --path ${escapeShellArg cfg.verify.restorePath} --include ${escapeShellArg cfg.verify.restorePath}
       n=$(${pkgs.findutils}/bin/find "$tmp" -type f | ${pkgs.coreutils}/bin/wc -l)
       [ "$n" -gt 0 ] || { echo "restic ${name}: restore of ${cfg.verify.restorePath} produced no files" >&2; exit 1; }
       echo "restic ${name}: snapshot $age days old, $n files restored and verified from ${cfg.verify.restorePath}"
