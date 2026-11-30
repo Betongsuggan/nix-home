@@ -174,6 +174,7 @@ in
               "office"
               "dns"
               "grafana"
+              "search"
             ]
           ++ [
             # Home-LAN devices, reachable from tailnet peers via the subnet
@@ -311,6 +312,7 @@ in
         "voice.${domain}"
         "dns.${domain}"
         "grafana.${domain}"
+        config.my.search.domain
       ];
       vhosts.vaultwarden = {
         domain = "vault.${domain}";
@@ -349,7 +351,15 @@ in
         upstream = "http://127.0.0.1:${toString config.my.monitoring.port}";
         extraConfig = tailnetOnly;
       };
+      vhosts.search = {
+        inherit (config.my.search) domain;
+        upstream = "http://127.0.0.1:${toString config.my.search.port}";
+        extraConfig = tailnetOnly;
+      };
     };
+
+  # Metasearch for the fleet's browsers (modules/search/SPEC.md)
+  my.search.enable = true;
 
   # Filtering resolver for the LAN (router hands it out via DHCP, and
   # DNSFilter forces hardcoded-DNS devices through it) and for the tailnet

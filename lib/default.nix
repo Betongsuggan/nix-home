@@ -269,6 +269,13 @@ rec {
     issuerFor = client: "https://id.${domain}/oauth2/openid/${client}";
   };
 
+  # The fleet's metasearch instance (modules/search, on controller, tailnet
+  # only); the browsers' default engine points here.
+  search = {
+    domain = "search.${domain}";
+    url = "https://search.${domain}";
+  };
+
   tailnet = {
     inherit baseDomain;
     # headscale, served by controller
