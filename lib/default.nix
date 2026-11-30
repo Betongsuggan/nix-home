@@ -49,6 +49,9 @@ let
 
     controller = {
       tailnetIp = "100.64.0.2";
+      # The home connection's public address (static with the ISP); what the
+      # public A records of `domain` point at
+      wan.address = "84.216.118.3";
       lan = {
         interface = "enp1s0";
         subnet = "192.168.50.0/24";

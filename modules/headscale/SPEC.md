@@ -44,6 +44,7 @@ sudo tailscale up --login-server=https://headscale.example.com --auth-key=<preau
 | derp.stunPort | port | 3478 | UDP STUN port for the embedded DERP server |
 | derp.regionCode | string | "controller" | Short region code |
 | derp.regionName | string | "Controller embedded DERP" | Human-readable region name |
+| derp.ipv4 | null or string | null | Public IPv4 of the embedded DERP server, added to the DERP map so clients dial it without a DNS lookup. Set it when `nameservers` is a tailnet address; static addresses only |
 
 ## Prerequisites
 
@@ -66,6 +67,7 @@ The resulting key is what a client passes to `tailscale up --auth-key=...`. For 
 ## Notes
 
 - The embedded DERP region is added on top of Tailscale's public DERP map (`derp.urls` is left at upstream default). Clients can use either as a fallback when direct connections fail.
+- Without `derp.ipv4` the DERP map names the embedded relay by hostname only (`domain`). With a tailnet resolver in `nameservers` that is a deadlock for a client away from home: resolving `domain` needs the resolver, the resolver needs the relay, the relay needs `domain` resolved. It shows after a wake from suspend on another network or a `tailscale up` (a fresh boot connects the relay before tailscale takes over DNS): nothing resolves, and the journal repeats `derphttp.Client.Send connect to region 999 (controller): context deadline exceeded` and `dns udp query: waiting for response or error from [100.64.0.2]`. Check what clients got with `tailscale debug netmap | jq '.DERPMap.Regions["999"]'`.
 - Headscale auto-generates its noise and DERP private keys under `/var/lib/headscale/` on first start. No secrets are needed in Nix for the server itself.
 - `autoApprovedRoutes` (non-empty) installs a declarative ACL policy file (`policy.mode = "file"`). Headscale enforces ACLs whenever a policy exists, so the generated policy includes an explicit allow-all rule (`src: *, dst: *:*`) to preserve the module's default open-tailnet behavior. If you later want real ACLs, extend the policy generation in this module rather than approving routes manually.
 - Removing a name from `users` does not delete the headscale user; use `sudo headscale users destroy <name>` to do that.

@@ -194,6 +194,11 @@ in
     };
   };
 
+  # Clients dial the embedded DERP relay by address: their only resolver is
+  # this host's tailnet IP (nameservers above), which a roaming client reaches
+  # through that relay, so looking up its hostname first can never finish.
+  my.headscale.derp.ipv4 = self.wan.address;
+
   # Subnet router: expose the home LAN to tailnet peers. Advertised via
   # `tailscale set` on every daemon start and auto-approved by the headscale
   # policy (autoApprovedRoutes above), so a rebuild is all it takes.
