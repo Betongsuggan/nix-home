@@ -207,6 +207,13 @@ in
       done
       run ${pkgs.crudini}/bin/crudini --ini-options=nospace --merge "$conf" \
         < ${pkgs.writeText "moonlight-general.conf" moonlightConfig}
+
+      # Qt checks its compiled-QML cache against the source's mtime, which is
+      # constant in the Nix store: after a moonlight-qt bump the old QML keeps
+      # running against the new binary and a launch hangs on "Starting <app>..."
+      # without ever reaching the host. A new generation is the only way the
+      # package changes, so drop the cache here; Moonlight rebuilds it.
+      run rm -rf "${config.xdg.cacheHome}/Moonlight Game Streaming Project/Moonlight/qmlcache"
     '';
   };
 }
