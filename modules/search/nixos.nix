@@ -43,6 +43,9 @@ in
   config = mkIf cfg.enable {
     services.searx = {
       enable = true;
+      # The engines are scrapers of sites that keep changing; the release
+      # channel's snapshot (months old) had every general engine failing.
+      package = pkgs.unstable.searxng;
       environmentFile = secretEnv;
       settings = mkMerge [
         {
@@ -65,6 +68,15 @@ in
             autocomplete = "duckduckgo";
           };
           ui.static_use_hash = true;
+          # 2026-10-25: most of Brave's results link to `http:///go/v1/...`
+          # (its redirect links, host missing). Back on after a bump that
+          # fixes the engine.
+          engines = [
+            {
+              name = "brave";
+              disabled = true;
+            }
+          ];
         }
         cfg.settings
       ];
