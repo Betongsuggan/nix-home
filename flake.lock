@@ -502,11 +502,11 @@
         "vicinae-extensions": "vicinae-extensions"
       },
       "locked": {
-        "lastModified": 1792756127,
-        "narHash": "sha256-XQqUH9P8V5TSm/KLHeVXmdB3Gbeq8DYWTu8uW5PI9wE=",
+        "lastModified": 1796031556,
+        "narHash": "sha256-CbE7/ZF+iqj8BupLDJEwwMHd+f1u0yB/Fm/asbVwMQg=",
         "owner": "Betongsuggan",
         "repo": "launcher",
-        "rev": "97256d16a7bdc43fb19e58755b713785abf2ad2e",
+        "rev": "f988e301f5cb50ca726d80170df80de92614ae0a",
         "type": "github"
       },
       "original": {
