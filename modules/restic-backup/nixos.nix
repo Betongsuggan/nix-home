@@ -55,7 +55,9 @@ let
     pkgs.writeShellScript "restic-verify-${name}" ''
       set -euo pipefail
       ${optionalString (wake != null) "( ${wake} ) || exit 1"}
-      latest=$(${restic} snapshots --latest 1 --json | ${pkgs.jq}/bin/jq -r '.[0].time // empty')
+      # --latest is per host and path set, and every change of `paths` starts
+      # a new set: take the newest of them, not the first (the oldest set)
+      latest=$(${restic} snapshots --latest 1 --json | ${pkgs.jq}/bin/jq -r 'map(.time) | max // empty')
       [ -n "$latest" ] || { echo "restic ${name}: no snapshots" >&2; exit 1; }
       age=$(( ($(${pkgs.coreutils}/bin/date +%s) - $(${pkgs.coreutils}/bin/date -d "$latest" +%s)) / 86400 ))
       [ "$age" -le ${toString cfg.verify.maxSnapshotAgeDays} ] \

@@ -60,7 +60,7 @@ Everything below runs on `controller` unless noted. ✅ live and declarative · 
 | Backup copy 1 (source) | ✅ restic daily 01:45: `/var/lib/{vaultwarden,headscale,emulation,nextcloud}`, both git bare repos, `/var/backups/{postgresql,kanidm}` | `modules/restic-backup` |
 | Backup copy 2 — `desktop`, on-site | ✅ Chrooted SFTP, WoL-woken by controller before each run | `modules/profiles` (gaming-station), `modules/restic-target` |
 | Backup copy 3 — `island-stationary`, off-site | 🔴 Woken through `island-pi` since 2026-10-22, but no run has succeeded: the packet went to the uncabled eth0 only. Wake-on-WLAN added 2026-11-04; reliable once a suspended-host wake test and a nightly run pass. | `hosts/island-stationary/SPEC.md` |
-| `restic check` / restore test | ❌ Never run | backlog 1 |
+| `restic check` / restore test | 🟡 `restic check` passes after every nightly run to `desktop`. The weekly restore test has never passed: on `desktop` its age check read the oldest path set's snapshot ("168 days old", fixed 2026-11-30, first real run pending); on `island-stationary` the host does not wake. | backlog 1 |
 | Disaster-recovery runbook | ✅ `docs/disaster-recovery.md` (2026-10-18), not yet exercised | — |
 | Search — SearXNG | 🟡 Exists only as Open WebUI's loopback sidecar on `desktop` | `modules/ai-server` |
 | Home-network telemetry — DNS filter + Grafana | 🟡 Live (2026-10-18): blocky on controller for LAN (DHCP) and tailnet, hagezi + vendor lists, encrypted upstreams, per-client query log, dashboards at `grafana.rydback.net` (login required). Router cannot force hardcoded-DNS devices (102.x firmware has no DNS Filtering); watch the log for bypassing devices before deciding on Merlin | `modules/dns-filter`, `modules/monitoring` |
@@ -73,16 +73,18 @@ Everything below runs on `controller` unless noted. ✅ live and declarative · 
 
 The original plan said "no critical data on controller before the runbook, an off-site copy and a restore test exist". Nextcloud has held real data since June without any of the three. The runbook exists and the off-site copy exists; what is missing is making that copy reliable and testing a restore, both backlog item 1. Nothing else that holds data goes on controller before item 1 is done.
 
+Relaxed 2026-11-30: the island half of item 1 needs someone at the summer house and is pinned, not dropped. It no longer blocks the rest of the backlog. What still gates new data on controller is the on-site half: a passing restore test against `desktop`.
+
 ---
 
 ## 4. Backlog (ordered; blockers inline)
 
 The same list as the De-cloud board's Backlog, numbered in order. Each item is one working session. Repo work is named; operator work (phone, provider dashboards, DNS) is marked *op*. Details and progress live on the cards.
 
-1. **Reliable off-site copy + restic verify.** *Blocks everything that adds data to controller.* *op* island-stationary wakeable through island-pi; `modules/restic-backup` wakes a target through its relay when the relay is another host and retries a run whose target stayed down; a monthly `restic check --read-data-subset=5%` per target plus a restore smoke test; the DR runbook's drill run once and logged.
+1. **Reliable off-site copy + restic verify.** *The restore test against `desktop` blocks everything that adds data to controller; the island copy is pinned until the next visit (2026-11-30).* *op* island-stationary wakeable through island-pi; `modules/restic-backup` wakes a target through its relay when the relay is another host and retries a run whose target stayed down; a monthly `restic check --read-data-subset=5%` per target plus a restore smoke test; the DR runbook's drill run once and logged.
 2. **Mail: `@rydback.net` receives, Gmail becomes a forwarder.** Provider signup and DNS records; SMTP for Vaultwarden and Nextcloud through their existing secret files; `operator.email`, git email and the Kanidm person's mail move to the domain; then the long tail of email-of-record changes, one alias per service, listed in Vaultwarden.
 3. **Phone hygiene (no repo work).** Aegis; Organic Maps; Aurora + F-Droid only; NewPipe or Grayjay; the VPN slot decision; DAVx5 against `cloud.rydback.net`; Catima; a quarterly encrypted Vaultwarden export.
-4. **Photos: Immich.** *Blocked by 1.* `modules/immich` on the Nextcloud module's pattern, restic and pg-dump wiring, phone upload over the tailnet, one-time Takeout import.
+4. **Photos: Immich.** *Blocked by 1's restore test against `desktop`.* `modules/immich` on the Nextcloud module's pattern, restic and pg-dump wiring, phone upload over the tailnet, one-time Takeout import.
 5. **Partner access.** Second headscale user, her phone, her Nextcloud (and Kanidm) account, shared calendar.
 6. **Search on controller.** `services.searx` at `search.rydback.net`, default engine in the browsers.
 7. **Finish line.** Nothing private depends on the Google account; remove it from microG; full check of services, mail, backups.
@@ -102,6 +104,11 @@ Rules: a new external dependency gets a card the day it appears; a card leaves *
 ---
 
 ## 6. Progress log
+
+### 2026-11-30 — the restore test never passed anywhere; island copy pinned
+
+- Checked item 1 on controller. Nightly runs to `desktop` are green, `restic check` included. The weekly `restic-verify-desktop` has failed since it exists with "latest snapshot is 168 days old": `restic snapshots --latest 1` returns one snapshot per host and path set, every change of `paths` starts a new set, and the script read the first, which is the oldest. It now takes the newest. First real restore test follows the next controller deploy.
+- `island-stationary` still does not wake (5 of the last 6 nightly runs "did not wake up", one could not reach `island-pi`). Fixing it needs a visit, so the island copy is pinned and no longer blocks the backlog; the restore test against `desktop` is what gates new data on controller.
 
 ### 2026-11-04 — the off-site copy never woke
 
