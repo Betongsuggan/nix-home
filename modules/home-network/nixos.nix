@@ -30,6 +30,11 @@ let
   advertiseRoutesFlag = "--advertise-routes=${concatStringsSep "," cfg.advertiseRoutes}";
   controllerAdminUser = "betongsuggan";
 
+  # Every registry LAN can be advertised into the tailnet (controller
+  # auto-approves them all). The rule sits before tailscale's own (5210-5270).
+  lanSubnets = map (h: h.lan.subnet) (attrValues (filterAttrs (_: h: h ? lan.subnet) selfLib.hosts));
+  lanRule = subnet: "to ${subnet} lookup main suppress_prefixlength 0 priority 5000";
+
   # Single operator-facing command for the bootstrap-mode workflow. Idempotent
   # at each step so accidentally exiting the controller SSH session early just
   # means re-running the same command — it'll skip the already-done work and
@@ -310,6 +315,31 @@ in
           # nixpkgs tailscaled-set service on every daemon start, so route
           # changes converge on rebuild without re-registering the node.
           extraSetFlags = optional (cfg.advertiseRoutes != [ ]) advertiseRoutesFlag;
+        };
+
+        # Accepted subnet routes land in tailscale's table 52, behind a policy
+        # rule that beats the main table. A member sitting on an advertised
+        # LAN then sends traffic for its own neighbours into tailscale0; the
+        # replies carry a LAN source the tailnet drops, so the LAN addresses
+        # of the other members are dead from there. Ask the main table first
+        # for the registry LANs: `suppress_prefixlength 0` ignores its default
+        # route, so only a directly connected (or otherwise specific) route
+        # wins and everywhere else the subnet router still does.
+        systemd.services.home-network-lan-rules = {
+          description = "Prefer connected routes over accepted tailnet subnet routes";
+          wantedBy = [ "multi-user.target" ];
+          path = [ pkgs.iproute2 ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = concatMapStrings (subnet: ''
+            ip -4 rule del ${lanRule subnet} 2>/dev/null || true
+            ip -4 rule add ${lanRule subnet}
+          '') lanSubnets;
+          preStop = concatMapStrings (subnet: ''
+            ip -4 rule del ${lanRule subnet} || true
+          '') lanSubnets;
         };
 
         # The global firewall stays closed (common's default); 22 is opened on
