@@ -62,7 +62,7 @@ Everything below runs on `controller` unless noted. ✅ live and declarative · 
 | Backup copy 3 — `island-stationary`, off-site | 🔴 Woken through `island-pi` since 2026-10-22, but no run has succeeded: the packet went to the uncabled eth0 only. Wake-on-WLAN added 2026-11-04; reliable once a suspended-host wake test and a nightly run pass. | `hosts/island-stationary/SPEC.md` |
 | `restic check` / restore test | 🟡 `desktop`: ✅ `restic check` after every nightly run; first restore test passed 2026-11-30 (30 files of `/var/lib/vaultwarden` restored and verified), weekly from here. `island-stationary`: 🔴 the host does not wake, pinned. | backlog 1 |
 | Disaster-recovery runbook | ✅ `docs/disaster-recovery.md` (2026-10-18), not yet exercised | — |
-| Search — SearXNG | 🟡 Exists only as Open WebUI's loopback sidecar on `desktop` | `modules/ai-server` |
+| Search — SearXNG | ✅ `search.rydback.net` on controller (2026-11-30), tailnet only, default engine in Firefox and Chromium on the workstations. General results are Google's in practice (the other engines refuse or are broken); phones not switched yet | `modules/search` |
 | Home-network telemetry — DNS filter + Grafana | 🟡 Live (2026-10-18): blocky on controller for LAN (DHCP) and tailnet, hagezi + vendor lists, encrypted upstreams, per-client query log, dashboards at `grafana.rydback.net` (login required). Router cannot force hardcoded-DNS devices (102.x firmware has no DNS Filtering); watch the log for bypassing devices before deciding on Merlin | `modules/dns-filter`, `modules/monitoring` |
 | DNS hosting — Route 53 | 🟡 In use, records by hand, no decision | Cloud inventory |
 | Code hosting — GitHub | 🟡 `nix-home` and five personal repos; `nix-vault` and `wow-leveling` already on controller | Cloud inventory, `modules/git-server` |
@@ -86,7 +86,7 @@ The same list as the De-cloud board's Backlog, numbered in order. Each item is o
 3. **Phone hygiene (no repo work).** Aegis; Organic Maps; Aurora + F-Droid only; NewPipe or Grayjay; the VPN slot decision; DAVx5 against `cloud.rydback.net`; Catima; a quarterly encrypted Vaultwarden export.
 4. **Photos: Immich.** *Blocked by 1's restore test against `desktop`.* `modules/immich` on the Nextcloud module's pattern, restic and pg-dump wiring, phone upload over the tailnet, one-time Takeout import.
 5. **Partner access.** Second headscale user, her phone, her Nextcloud (and Kanidm) account, shared calendar.
-6. **Search on controller.** `services.searx` at `search.rydback.net`, default engine in the browsers.
+6. **Search on controller.** ✅ 2026-11-30. `services.searx` at `search.rydback.net`, default engine in the browsers.
 7. **Finish line.** Nothing private depends on the Google account; remove it from microG; full check of services, mail, backups.
 
 Also on the board, unordered: the account inventory in Vaultwarden, Vaultwarden SSO (postponed), headscale OIDC login (second wave), and whatever the inventory cards turn into once decided.
@@ -104,6 +104,11 @@ Rules: a new external dependency gets a card the day it appears; a card leaves *
 ---
 
 ## 6. Progress log
+
+### 2026-11-30 (later) — search moves to controller
+
+- Backlog item 6 done: `modules/search` runs SearXNG at `search.rydback.net` (tailnet only, no stored data), and the desktop profile makes it the default engine in Firefox and Chromium. Confirmed on bits; desktop, island-stationary and private-laptop pick it up with their next rebuild.
+- The release channel's SearXNG (May) had every general engine failing, so the package comes from nixos-unstable. Even there only Google answers usefully from the home address; Brave is off for broken links. Good enough to stop sending queries to Google with an identity attached, not yet the merged-engines result the plan pictured.
 
 ### 2026-11-30 — the restore test never passed anywhere; island copy pinned
 
