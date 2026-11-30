@@ -175,6 +175,7 @@ in
               "dns"
               "grafana"
               "search"
+              "photos"
             ]
           ++ [
             # Home-LAN devices, reachable from tailnet peers via the subnet
@@ -361,6 +362,11 @@ in
   # Metasearch for the fleet's browsers (modules/search/SPEC.md)
   my.search.enable = true;
 
+  # Photo library at photos.rydback.net, tailnet only; the module adds its
+  # own vhost. Originals and the database dump are in the restic set below
+  # (modules/immich/SPEC.md).
+  my.immich.enable = true;
+
   # Filtering resolver for the LAN (router hands it out via DHCP, and
   # DNSFilter forces hardcoded-DNS devices through it) and for the tailnet
   # (headscale nameservers above). Lists, client groups and the query log
@@ -465,6 +471,7 @@ in
     databases = [
       "nextcloud"
       "onlyoffice"
+      config.services.immich.database.name
     ];
     location = "/var/backups/postgresql";
   };
@@ -484,11 +491,13 @@ in
       "/var/lib/nextcloud"
       "/var/backups/postgresql"
       "/var/backups/kanidm"
-    ];
+    ]
+    ++ config.my.immich.backupPaths;
     excludes = [
       "**/.cache/**"
       "**/.thumbnails/**"
-    ];
+    ]
+    ++ config.my.immich.backupExcludes;
     # Shift off the default `daily` (= 00:00) so this runs *after*
     # postgresqlBackup's default 01:15 dump — picking up today's dump
     # rather than yesterday's. 30-minute headroom for pg_dump to finish.
