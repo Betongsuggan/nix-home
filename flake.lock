@@ -518,11 +518,11 @@
     "monitormenu": {
       "flake": false,
       "locked": {
-        "lastModified": 1790432658,
-        "narHash": "sha256-HmBMUcc4HGFebBUYK7/SrBWeUzZXo5trndJGgPmPSFM=",
+        "lastModified": 1796027968,
+        "narHash": "sha256-jpc8kU/0bkwNfGz1YquJ147Y+9sp0hnCV3Mc4C2QNk0=",
         "owner": "Betongsuggan",
         "repo": "monitormenu",
-        "rev": "52693f3c5881677815076a12c9b280c99dd2411d",
+        "rev": "4b17a8875235e83ba19c4fdae1b7801ef4d0d876",
         "type": "github"
       },
       "original": {
