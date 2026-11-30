@@ -19,6 +19,16 @@ with lib;
         closure); turn it off where another browser handles DRM.
       '';
     };
+
+    fleetSearch = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Make the fleet's SearXNG (`lib.search`, tailnet only) the default
+        search engine. Chromium only takes that from a managed policy, which
+        the NixOS half writes, so it applies to every user of the host.
+      '';
+    };
   };
 
   config = mkIf config.my.chromium.enable {

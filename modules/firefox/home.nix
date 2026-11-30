@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 with lib;
@@ -9,6 +10,16 @@ with lib;
 {
   options.my.firefox = {
     enable = mkEnableOption "Enable Firefox browser for user";
+
+    fleetSearch = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Make the fleet's SearXNG (`lib.search`, tailnet only) the default
+        search engine instead of DuckDuckGo. Without the tailnet nothing
+        answers; DuckDuckGo stays available as `@ddg`.
+      '';
+    };
   };
 
   config = mkIf config.my.firefox.enable {
@@ -97,8 +108,19 @@ with lib;
 
         search = {
           force = true;
-          default = "ddg";
+          default = if config.my.firefox.fleetSearch then "SearXNG" else "ddg";
           engines = {
+            "SearXNG" = {
+              urls = [
+                { template = "${inputs.self.lib.search.url}/search?q={searchTerms}"; }
+                {
+                  template = "${inputs.self.lib.search.url}/autocompleter?q={searchTerms}";
+                  type = "application/x-suggestions+json";
+                }
+              ];
+              icon = "${inputs.self.lib.search.url}/favicon.ico";
+              definedAliases = [ "@sx" ];
+            };
             "Nix Packages" = {
               urls = [
                 {

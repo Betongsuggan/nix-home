@@ -16,6 +16,7 @@ my.chromium.enable = true;
 |--------|------|---------|-------------|
 | enable | bool | false | Enable Ungoogled Chromium browser |
 | widevine | bool | true | Bundle the Widevine CDM for DRM streaming; the Widevine build is a second full copy of Chromium (~800 MB) |
+| fleetSearch | bool | false | Default search engine is the fleet's SearXNG (`lib.search`, see `modules/search`). Chromium only accepts that from a managed policy, so the system half writes `/etc/chromium/policies` (NixOS `programs.chromium`, which installs no browser) and it applies to every user of the host; the engine can then not be changed in the browser's settings. Tailnet only |
 
 ## Notes
 
