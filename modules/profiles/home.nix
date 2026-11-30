@@ -44,6 +44,9 @@ with lib;
 
       my = {
         chromium.enable = mkDefault true;
+        # Both browsers search through the fleet's SearXNG (modules/search)
+        chromium.fleetSearch = mkDefault true;
+        firefox.fleetSearch = mkDefault true;
         communication.enable = mkDefault true;
         file-manager.enable = mkDefault true;
         launcher.enable = mkDefault true;
