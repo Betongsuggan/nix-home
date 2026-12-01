@@ -45,19 +45,12 @@ Work laptop for Birger Rydback at Bits: a **Framework Laptop 13 Pro** (Intel Cor
 - The vicinae file indexer is off declaratively (`programs.launcher.vicinae.fileIndex.enable`, default false → `autoIndexing: false` in the store-linked settings.json); nothing to toggle in the UI.
 
 
-## Swap-day runbook (old laptop → Framework)
+## Swap day (old laptop → Framework)
 
-The Framework takes over the old laptop's identity (host SSH key and Tailscale state), so the registry entry, the sops secrets (`nix-vault` `secrets/bits.yaml`, encrypted to the host key's age key) and the tailnet IP 100.64.0.1 keep working without changes.
+The walkthrough is `docs/bits-framework-swap.md`. In short: the install is driven from the old laptop with nixos-anywhere (the installer cannot fetch `nix-vault`), which formats the disk through `disko.nix`, copies the system and drops in the old machine's identity: SSH host keys (so the sops secrets and the registry entry stay valid), `/var/lib/tailscale` (same node, 100.64.0.1), the account files (`/etc/passwd`, `shadow`, `group`, `subuid`, `subgid` and `/var/lib/nixos`: `users.mutableUsers` is on and no password is declared, so without them nobody could log in), Wi-Fi and Bluetooth state, and freshly generated Secure Boot keys in `/var/lib/sbctl` (lanzaboote refuses to install unsigned files, so the keys must exist before the first install). The home directory is copied onto the new disk before the first boot.
 
-1. On the old laptop: copy `/etc/ssh/ssh_host_ed25519_key{,.pub}` and `/var/lib/tailscale/` somewhere safe (USB stick, or over the tailnet). Leave the old laptop as it is until the new one works.
-2. Framework firmware: Secure Boot in setup mode (clear the factory keys).
-3. Boot the NixOS installer, get the repo (this branch until the PR is merged), check the disk name with `lsblk` against `disko.nix`, then format: `sudo nix run github:nix-community/disko -- --mode destroy,format,mount --flake .#bits` (asks for the new LUKS passphrase: make it long and random and store it in Bitwarden; after step 7 it is only the recovery key).
-4. Put the host key into `/mnt/etc/ssh/` (mode 600 for the private key) and the Tailscale state into `/mnt/var/lib/tailscale/`.
-5. `nixos-generate-config --no-filesystems --show-hardware-config` and compare `boot.initrd.availableKernelModules` with `system.nix`.
-6. `sudo nixos-install --flake .#bits`, reboot (Secure Boot still off). Then `sudo sbctl create-keys && sudo sbctl enroll-keys --microsoft`, `nixos-rebuild switch`, and turn Secure Boot on in the firmware; `sbctl status` and `bootctl status` confirm it.
-7. With Secure Boot on, enrol the TPM unlock: `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes /dev/disk/by-partlabel/disk-main-luks` (choose the PIN). `disko.nix` already sets `tpm2-device=auto` in crypttab, so the next boot asks for the PIN; the TPM releases the key only for this Secure Boot state and locks out after repeated wrong PINs. `sudo systemd-cryptenroll /dev/disk/by-partlabel/disk-main-luks` should list a `password` and a `tpm2` slot. If the TPM ever refuses (Secure Boot keys changed, firmware update that changes PCR 7), the passphrase prompt appears; then wipe and re-enrol the TPM slot: `--wipe-slot=tpm2` with the same command.
-8. Restore `/home/birgerrydback` from the old laptop over the tailnet (`rsync -aHAX`); `~/Games` can stay behind while gaming is off.
-9. Re-enroll fingerprints (`fprintd-enroll`).
-10. Firmware boot options: disable network (PXE) boot and any boot device you don't use, so POST is short. Then update the firmware: `fwupdmgr refresh && fwupdmgr get-updates && fwupdmgr update` (Panther Lake BIOS was "coming soon" on LVFS at the move; `framework_tool --versions` shows what is installed). Optional: `sudo framework_tool --charge-limit 80` to spare the battery on the desk
-11. Check: `ssh controller`, `tailscale status` (same IP), `ls /run/secrets`, `vulkaninfo --summary` (ANV on the B390), `systemctl hibernate` + resume, `cat /sys/module/zswap/parameters/enabled`, suspend/resume on battery, and `systemd-analyze` against the old laptop's 39.7 s (firmware 13.7, loader 1.8, kernel 0.8, initrd 18.2, userspace 5.2), `swapon` (only the swap LV, no zram), `lsmod | grep cros_ec`, `framework_tool --versions`, `systemctl status fw-fanctrl thermald` (both must be running; thermald 2.5.11 lists Panther Lake), and battery life with TLP against power-profiles-daemon (Framework's material for this model recommends neither; switch only if PPD measures better).
-12. Merge the PR and move its Deck card to Done; the old laptop can be wiped.
+Three things the first version of the runbook got wrong, kept here so they are not reintroduced:
+
+- Secure Boot keys were created after `nixos-install`; lanzaboote's install step fails without them.
+- Setup Mode on a Framework is reached by deleting the PK, KEK and DB entries by hand ("Erase all Secure Boot Settings" is buggy there), and the keys are enrolled with `--firmware-builtin` next to `--microsoft`, or Framework's firmware updates stop being accepted.
+- `disko.nix` reads the LUKS passphrase from `/tmp/luks-passphrase` while formatting (`passwordFile`), since nixos-anywhere runs it without a terminal.

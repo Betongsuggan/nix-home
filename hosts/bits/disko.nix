@@ -1,5 +1,5 @@
 # Framework Laptop 13 Pro internal NVMe, formatted by disko at install time
-# (see SPEC.md, "Swap-day runbook"). One LUKS2 container holds LVM, so a
+# (see docs/bits-framework-swap.md). One LUKS2 container holds LVM, so a
 # single passphrase unlocks both the root filesystem and the swap that
 # hibernation writes the 32 GB of RAM into.
 { inputs, ... }:
@@ -33,10 +33,14 @@
             content = {
               type = "luks";
               name = "cryptroot";
+              # Read once, while formatting: nixos-anywhere puts the
+              # passphrase there (--disk-encryption-keys) since nobody sits at
+              # a prompt. The installed system never looks at this path
+              passwordFile = "/tmp/luks-passphrase";
               settings = {
                 allowDiscards = true;
                 # Unlock through the TPM (Secure Boot state, PCR 7) plus a
-                # PIN once a TPM2 token is enrolled (SPEC.md runbook); until
+                # PIN once a TPM2 token is enrolled (swap guide, part 5); until
                 # then, and whenever the TPM refuses, the passphrase is asked
                 crypttabExtraOpts = [ "tpm2-device=auto" ];
               };
