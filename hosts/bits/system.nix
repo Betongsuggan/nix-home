@@ -55,6 +55,15 @@
 
   hardware.i2c.enable = true;
 
+  # Community fan control for Framework laptops: its own fan curve instead of
+  # the firmware's (default strategy; `fw-fanctrl use <strategy>` switches).
+  # Talks to the EC through fw-ectool; if that can't reach this board the
+  # service fails and the firmware keeps its curve
+  hardware.fw-fanctrl.enable = true;
+
+  # Terminal dashboard over framework_tool: battery, charge limit, fans, LEDs
+  environment.systemPackages = [ pkgs.framework-tool-tui ];
+
   nixpkgs.config = {
     permittedInsecurePackages = [
       "electron-25.9.0"
