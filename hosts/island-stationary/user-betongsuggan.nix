@@ -9,6 +9,8 @@
   my.localsend.enable = true;
   my.development = {
     enable = true;
+    # No work cloud tooling here (LocalStack, AWS CLI/CDK, Terraform)
+    infra.enable = false;
     python.enable = true;
     node.enable = true;
     go.enable = true;

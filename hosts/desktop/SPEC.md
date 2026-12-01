@@ -31,7 +31,7 @@ Personal gaming and development desktop with AMD Ryzen CPU and RDNA4 GPU. Runs t
 - ZRAM swap (zstd, 50% memory) for memory efficiency
 - CPU governor set to performance mode with undervolting enabled
 - CPU core-performance-boost re-asserted at boot (tmpfiles) and after every resume (`powerManagement.resumeCommands`) — amd-pstate loses the boost state across suspend, capping cores at base clock, and this host auto-suspends every 30 idle minutes
-- Development environment on betongsuggan user with Docker support
+- Development environment on betongsuggan user with Docker support (Python, Node and Go toolchains; the work cloud tooling, `my.development.infra`, is off)
 - Vicinae launcher with wifi, bluetooth, and monitor extensions on both users
 - Chromium, communication apps, and LocalSend on both users
 - Taildrop (`my.taildrop`, on by default for the admin user): Mod+Shift+S sends the clipboard to any tailnet device, phones included; received files land in `~/Downloads/taildrop` and received clipboards go straight to the clipboard. The admin user is the host's tailscale operator
