@@ -174,6 +174,8 @@ in
               "office"
               "dns"
               "grafana"
+              "search"
+              "photos"
             ]
           ++ [
             # Home-LAN devices, reachable from tailnet peers via the subnet
@@ -193,6 +195,11 @@ in
       };
     };
   };
+
+  # Clients dial the embedded DERP relay by address: their only resolver is
+  # this host's tailnet IP (nameservers above), which a roaming client reaches
+  # through that relay, so looking up its hostname first can never finish.
+  my.headscale.derp.ipv4 = self.wan.address;
 
   # Subnet router: expose the home LAN to tailnet peers. Advertised via
   # `tailscale set` on every daemon start and auto-approved by the headscale
@@ -255,7 +262,7 @@ in
 
   my.wake-proxy = {
     enable = true;
-    targetMac = inputs.self.lib.hosts.desktop.wol.mac;
+    targetMac = builtins.head inputs.self.lib.hosts.desktop.wol.macs;
     targetHost = inputs.self.lib.hosts.desktop.tailnetIp;
     ports = [
       11434 # Ollama API
@@ -306,6 +313,7 @@ in
         "voice.${domain}"
         "dns.${domain}"
         "grafana.${domain}"
+        config.my.search.domain
       ];
       vhosts.vaultwarden = {
         domain = "vault.${domain}";
@@ -344,7 +352,20 @@ in
         upstream = "http://127.0.0.1:${toString config.my.monitoring.port}";
         extraConfig = tailnetOnly;
       };
+      vhosts.search = {
+        inherit (config.my.search) domain;
+        upstream = "http://127.0.0.1:${toString config.my.search.port}";
+        extraConfig = tailnetOnly;
+      };
     };
+
+  # Metasearch for the fleet's browsers (modules/search/SPEC.md)
+  my.search.enable = true;
+
+  # Photo library at photos.rydback.net, tailnet only; the module adds its
+  # own vhost. Originals and the database dump are in the restic set below
+  # (modules/immich/SPEC.md).
+  my.immich.enable = true;
 
   # Filtering resolver for the LAN (router hands it out via DHCP, and
   # DNSFilter forces hardcoded-DNS devices through it) and for the tailnet
@@ -450,6 +471,7 @@ in
     databases = [
       "nextcloud"
       "onlyoffice"
+      config.services.immich.database.name
     ];
     location = "/var/backups/postgresql";
   };
@@ -469,11 +491,13 @@ in
       "/var/lib/nextcloud"
       "/var/backups/postgresql"
       "/var/backups/kanidm"
-    ];
+    ]
+    ++ config.my.immich.backupPaths;
     excludes = [
       "**/.cache/**"
       "**/.thumbnails/**"
-    ];
+    ]
+    ++ config.my.immich.backupExcludes;
     # Shift off the default `daily` (= 00:00) so this runs *after*
     # postgresqlBackup's default 01:15 dump — picking up today's dump
     # rather than yesterday's. 30-minute headroom for pg_dump to finish.

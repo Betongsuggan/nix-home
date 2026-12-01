@@ -24,11 +24,11 @@ let
       port = "/dev/tcp/${target.sftpHost}/22";
       wake =
         if relay == config.my.common.host then
-          "${pkgs.wakeonlan}/bin/wakeonlan ${wol.mac}"
+          "${pkgs.wakeonlan}/bin/wakeonlan ${concatStringsSep " " wol.macs}"
         else
           "${pkgs.openssh}/bin/ssh -i ${cfg.sshKeyFile} -o BatchMode=yes -o StrictHostKeyChecking=yes wake@${selfLib.tailnet.fqdn relay} wake-${name}";
     in
-    if wol != null && relay != null && wol.mac != "00:00:00:00:00:00" then
+    if wol != null && relay != null && (wol.macs or [ ]) != [ ] then
       ''
         up() { ${pkgs.coreutils}/bin/timeout 3 ${pkgs.bash}/bin/bash -c "< ${port}" 2>/dev/null; }
         up && exit 0
@@ -55,14 +55,19 @@ let
     pkgs.writeShellScript "restic-verify-${name}" ''
       set -euo pipefail
       ${optionalString (wake != null) "( ${wake} ) || exit 1"}
-      latest=$(${restic} snapshots --latest 1 --json | ${pkgs.jq}/bin/jq -r '.[0].time // empty')
+      # --latest is per host and path set, and every change of `paths` starts
+      # a new set: take the newest of them, not the first (the oldest set)
+      latest=$(${restic} snapshots --latest 1 --json | ${pkgs.jq}/bin/jq -r 'map(.time) | max // empty')
       [ -n "$latest" ] || { echo "restic ${name}: no snapshots" >&2; exit 1; }
       age=$(( ($(${pkgs.coreutils}/bin/date +%s) - $(${pkgs.coreutils}/bin/date -d "$latest" +%s)) / 86400 ))
       [ "$age" -le ${toString cfg.verify.maxSnapshotAgeDays} ] \
         || { echo "restic ${name}: latest snapshot is $age days old" >&2; exit 1; }
       tmp=$(${pkgs.coreutils}/bin/mktemp -d /var/lib/restic/verify-${name}.XXXXXX)
       trap '${pkgs.coreutils}/bin/rm -rf "$tmp"' EXIT
-      ${restic} restore latest --verify --target "$tmp" --path ${escapeShellArg cfg.verify.restorePath}
+      # --path only picks the snapshot (the latest that has the path);
+      # --include is what limits the restore to it
+      ${restic} restore latest --verify --target "$tmp" \
+        --path ${escapeShellArg cfg.verify.restorePath} --include ${escapeShellArg cfg.verify.restorePath}
       n=$(${pkgs.findutils}/bin/find "$tmp" -type f | ${pkgs.coreutils}/bin/wc -l)
       [ "$n" -gt 0 ] || { echo "restic ${name}: restore of ${cfg.verify.restorePath} produced no files" >&2; exit 1; }
       echo "restic ${name}: snapshot $age days old, $n files restored and verified from ${cfg.verify.restorePath}"

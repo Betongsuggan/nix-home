@@ -139,6 +139,19 @@ in
         default = "Controller embedded DERP";
         description = "Human-readable region name.";
       };
+
+      ipv4 = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "203.0.113.7";
+        description = ''
+          Public IPv4 address of the embedded DERP server, put in the DERP
+          map next to its hostname so clients dial it without a DNS lookup.
+          Needed when `nameservers` is a tailnet address: a roaming client
+          then resolves `domain` through the tailnet, which it can only
+          reach through this relay. Only for a static address.
+        '';
+      };
     };
   };
 
@@ -186,6 +199,7 @@ in
           region_code = cfg.derp.regionCode;
           region_name = cfg.derp.regionName;
           stun_listen_addr = "0.0.0.0:${toString cfg.derp.stunPort}";
+          ipv4 = mkIf (cfg.derp.ipv4 != null) cfg.derp.ipv4;
         };
       };
     };

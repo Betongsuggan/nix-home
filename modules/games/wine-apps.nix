@@ -209,19 +209,15 @@ let
       '';
     };
 
-  steamShortcut = pkgs.writers.writePython3 "steam-shortcut" {
-    libraries = [ pkgs.python3Packages.vdf ];
-    flakeIgnore = [ "E501" ];
-  } (builtins.readFile ./steam-shortcut.py);
+  steamLaunch = import ./steam-launch.nix { inherit lib pkgs; };
 
-  # The command and desktop entry: start the app through its Steam shortcut,
-  # adding the shortcut first if Steam doesn't have it yet. The shortcut points
-  # at the profile path of <name>-run, which stays put across rebuilds
+  # The command and desktop entry: start the app through its Steam shortcut
+  # (steam-launch.nix). The shortcut points at the profile path of <name>-run,
+  # which stays put across rebuilds
   starter =
     name: app:
     let
       run = "${config.home.profileDirectory}/bin/${name}-run";
-      shortcut = mode: "${steamShortcut} ${mode} ${escapeShellArg run} ${escapeShellArg app.displayName}";
     in
     pkgs.writeShellApplication {
       inherit name;
@@ -230,30 +226,10 @@ let
         if !app.steam then
           ''exec ${run} "$@"''
         else
-          ''
-            status=0
-            id=$(${shortcut "check"}) || status=$?
-            # No Steam account on this machine yet: run it directly
-            [ "$status" -ne 2 ] || exec ${run} "$@"
-            if [ "$status" -ne 0 ]; then
-              # Steam rewrites shortcuts.vdf from memory on exit, so it has to
-              # be stopped while the shortcut is added (once per host)
-              if pgrep -x steam >/dev/null; then
-                steam -shutdown >/dev/null 2>&1 || true
-                for _ in $(seq 30); do pgrep -x steam >/dev/null || break; sleep 1; done
-              fi
-              id=$(${shortcut "add"})
-            fi
-            # A launch handed to a Steam that is still starting (shortcuts not
-            # loaded yet) hangs as pending until cancelled; start Steam first
-            # and send the launch once its UI process is up
-            if ! pgrep -x steam >/dev/null; then
-              setsid steam -silent >/dev/null 2>&1 &
-              for _ in $(seq 60); do pgrep -f steamwebhelper >/dev/null && break; sleep 1; done
-              sleep 5
-            fi
-            exec steam "steam://rungameid/$id"
-          '';
+          steamLaunch {
+            inherit run;
+            inherit (app) displayName;
+          };
     };
 
   enabled = filterAttrs (_: app: app.enable) cfg.wineApps;

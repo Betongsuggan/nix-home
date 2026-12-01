@@ -7,8 +7,6 @@
 
 {
   home.stateVersion = "24.05";
-  # The Home Manager options manpage is rebuilt on every evaluation
-  manual.manpages.enable = false;
 
   # Toolchains and cloud tools come from each repo's dev shell (`use flake`
   # in .envrc, cached by nix-direnv); globally only gh and the AI tools.
@@ -52,10 +50,7 @@
 
   # Project tracker: `deck` talks to Nextcloud Deck on controller as the
   # `birger` Nextcloud account (app password from the vault). See modules/deck/SPEC.md
-  my.deck = {
-    enable = true;
-    user = "birger";
-  };
+  my.deck.enable = true;
 
   #sops-secrets = {
   #  enable = true;

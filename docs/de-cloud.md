@@ -59,10 +59,10 @@ Everything below runs on `controller` unless noted. ✅ live and declarative · 
 | Mail — `@rydback.net` receiving | ❌ Nothing receives for the domain. `hosts/mail` is a parked scaffold. Identity anchors in the repo (`operator.email`, git email, ACME, the Kanidm person) are still Gmail. | `hosts/mail/SPEC.md`, `lib/default.nix` |
 | Backup copy 1 (source) | ✅ restic daily 01:45: `/var/lib/{vaultwarden,headscale,emulation,nextcloud}`, both git bare repos, `/var/backups/{postgresql,kanidm}` | `modules/restic-backup` |
 | Backup copy 2 — `desktop`, on-site | ✅ Chrooted SFTP, WoL-woken by controller before each run | `modules/profiles` (gaming-station), `modules/restic-target` |
-| Backup copy 3 — `island-stationary`, off-site | 🟡 Target wired (2026-10-01) but controller cannot wake it (its relay is `island-pi`); runs fail while it sleeps. Becomes reliable with backlog item 1 (wake through the relay). | `hosts/island-stationary/SPEC.md` |
-| `restic check` / restore test | ❌ Never run | backlog 1 |
+| Backup copy 3 — `island-stationary`, off-site | 🔴 Woken through `island-pi` since 2026-10-22, but no run has succeeded: the packet went to the uncabled eth0 only. Wake-on-WLAN added 2026-11-04; reliable once a suspended-host wake test and a nightly run pass. | `hosts/island-stationary/SPEC.md` |
+| `restic check` / restore test | 🟡 `desktop`: ✅ `restic check` after every nightly run; first restore test passed 2026-11-30 (30 files of `/var/lib/vaultwarden` restored and verified), weekly from here. `island-stationary`: 🔴 the host does not wake, pinned. | backlog 1 |
 | Disaster-recovery runbook | ✅ `docs/disaster-recovery.md` (2026-10-18), not yet exercised | — |
-| Search — SearXNG | 🟡 Exists only as Open WebUI's loopback sidecar on `desktop` | `modules/ai-server` |
+| Search — SearXNG | ✅ `search.rydback.net` on controller (2026-11-30), tailnet only, default engine in Firefox and Chromium on the workstations. General results are Google's in practice (the other engines refuse or are broken); phones not switched yet | `modules/search` |
 | Home-network telemetry — DNS filter + Grafana | 🟡 Live (2026-10-18): blocky on controller for LAN (DHCP) and tailnet, hagezi + vendor lists, encrypted upstreams, per-client query log, dashboards at `grafana.rydback.net` (login required). Router cannot force hardcoded-DNS devices (102.x firmware has no DNS Filtering); watch the log for bypassing devices before deciding on Merlin | `modules/dns-filter`, `modules/monitoring` |
 | DNS hosting — Route 53 | 🟡 In use, records by hand, no decision | Cloud inventory |
 | Code hosting — GitHub | 🟡 `nix-home` and five personal repos; `nix-vault` and `wow-leveling` already on controller | Cloud inventory, `modules/git-server` |
@@ -73,18 +73,20 @@ Everything below runs on `controller` unless noted. ✅ live and declarative · 
 
 The original plan said "no critical data on controller before the runbook, an off-site copy and a restore test exist". Nextcloud has held real data since June without any of the three. The runbook exists and the off-site copy exists; what is missing is making that copy reliable and testing a restore, both backlog item 1. Nothing else that holds data goes on controller before item 1 is done.
 
+Relaxed 2026-11-30: the island half of item 1 needs someone at the summer house and is pinned, not dropped. It no longer blocks the rest of the backlog. What still gates new data on controller is the on-site half: a passing restore test against `desktop`.
+
 ---
 
 ## 4. Backlog (ordered; blockers inline)
 
 The same list as the De-cloud board's Backlog, numbered in order. Each item is one working session. Repo work is named; operator work (phone, provider dashboards, DNS) is marked *op*. Details and progress live on the cards.
 
-1. **Reliable off-site copy + restic verify.** *Blocks everything that adds data to controller.* *op* island-stationary wakeable through island-pi; `modules/restic-backup` wakes a target through its relay when the relay is another host and retries a run whose target stayed down; a monthly `restic check --read-data-subset=5%` per target plus a restore smoke test; the DR runbook's drill run once and logged.
+1. **Reliable off-site copy + restic verify.** *The restore test against `desktop` blocks everything that adds data to controller; the island copy is pinned until the next visit (2026-11-30).* *op* island-stationary wakeable through island-pi; `modules/restic-backup` wakes a target through its relay when the relay is another host and retries a run whose target stayed down; a monthly `restic check --read-data-subset=5%` per target plus a restore smoke test; the DR runbook's drill run once and logged.
 2. **Mail: `@rydback.net` receives, Gmail becomes a forwarder.** Provider signup and DNS records; SMTP for Vaultwarden and Nextcloud through their existing secret files; `operator.email`, git email and the Kanidm person's mail move to the domain; then the long tail of email-of-record changes, one alias per service, listed in Vaultwarden.
 3. **Phone hygiene (no repo work).** Aegis; Organic Maps; Aurora + F-Droid only; NewPipe or Grayjay; the VPN slot decision; DAVx5 against `cloud.rydback.net`; Catima; a quarterly encrypted Vaultwarden export.
-4. **Photos: Immich.** *Blocked by 1.* `modules/immich` on the Nextcloud module's pattern, restic and pg-dump wiring, phone upload over the tailnet, one-time Takeout import.
+4. **Photos: Immich.** *Blocked by 1's restore test against `desktop`.* `modules/immich` on the Nextcloud module's pattern, restic and pg-dump wiring, phone upload over the tailnet, one-time Takeout import.
 5. **Partner access.** Second headscale user, her phone, her Nextcloud (and Kanidm) account, shared calendar.
-6. **Search on controller.** `services.searx` at `search.rydback.net`, default engine in the browsers.
+6. **Search on controller.** ✅ 2026-11-30. `services.searx` at `search.rydback.net`, default engine in the browsers.
 7. **Finish line.** Nothing private depends on the Google account; remove it from microG; full check of services, mail, backups.
 
 Also on the board, unordered: the account inventory in Vaultwarden, Vaultwarden SSO (postponed), headscale OIDC login (second wave), and whatever the inventory cards turn into once decided.
@@ -102,6 +104,20 @@ Rules: a new external dependency gets a card the day it appears; a card leaves *
 ---
 
 ## 6. Progress log
+
+### 2026-11-30 (later) — search moves to controller
+
+- Backlog item 6 done: `modules/search` runs SearXNG at `search.rydback.net` (tailnet only, no stored data), and the desktop profile makes it the default engine in Firefox and Chromium. Confirmed on bits; desktop, island-stationary and private-laptop pick it up with their next rebuild.
+- The release channel's SearXNG (May) had every general engine failing, so the package comes from nixos-unstable. Even there only Google answers usefully from the home address; Brave is off for broken links. Good enough to stop sending queries to Google with an identity attached, not yet the merged-engines result the plan pictured.
+
+### 2026-11-30 — the restore test never passed anywhere; island copy pinned
+
+- Checked item 1 on controller. Nightly runs to `desktop` are green, `restic check` included. The weekly `restic-verify-desktop` has failed since it exists with "latest snapshot is 168 days old": `restic snapshots --latest 1` returns one snapshot per host and path set, every change of `paths` starts a new set, and the script read the first, which is the oldest. It now takes the newest. The first run after that restored the whole snapshot (33 GB in five minutes before it was stopped): `restic restore --path` only selects the snapshot, `--include` limits the restore. With both fixed the test passed at 11:43 and 12:22: snapshot 0 days old, 30 files restored and verified from `/var/lib/vaultwarden`, 2 s. The gate for new data on controller is closed on the on-site side.
+- `island-stationary` still does not wake (5 of the last 6 nightly runs "did not wake up", one could not reach `island-pi`). Fixing it needs a visit, so the island copy is pinned and no longer blocks the backlog; the restore test against `desktop` is what gates new data on controller.
+
+### 2026-11-04 — the off-site copy never woke
+
+- Every nightly run to island-stationary since 2026-10-22 failed with "did not wake up" (restore test too): island-pi sent the magic packet to eth0, which has no cable at the summer house. The registry now lists every wakeable NIC (`wol.macs`), island-stationary's Wi-Fi card arms wake-on-WLAN, and logind (not hypridle) does its idle suspend, so a woken run is no longer cut off after 15 minutes. Pending: a wake test against the suspended host, then a green nightly run.
 
 ### 2026-10-22 — De-Google becomes De-cloud
 
