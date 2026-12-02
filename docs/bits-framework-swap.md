@@ -5,7 +5,11 @@ A walkthrough for swap day. The Framework takes over the old laptop's identity
 the secrets in `nix-vault` and the tailnet address `100.64.0.1` keep working
 without a single change.
 
-Written 2026-12-01 against branch `bits-framework-13-pro`. Nothing in here has
+It is a clean install: **no files from the old home directory are copied.**
+The home directory starts empty and Home Manager fills in the configuration.
+Part 7 lists what that leaves behind.
+
+Written 2026-12-02 against branch `bits-framework-13-pro`. Nothing in here has
 been run on the real machine; where a step depends on hardware, it says what to
 check and what to do if the check fails.
 
@@ -24,7 +28,7 @@ join Wi-Fi.
 | 1. Framework: firmware and installer | Framework | 10 min |
 | 2. Pre-flight: check the hardware against the config | old laptop | 10 min |
 | 3. Install | old laptop | 20–40 min |
-| 4. Copy your home directory | old laptop | 1–2 h, unattended |
+| 4. Hand over and reboot | old laptop | 2 min |
 | 5. First boot, Secure Boot, TPM unlock | Framework | 20 min |
 | 6. Checks | Framework | 15 min |
 | 7. Wrap up | either | 10 min |
@@ -35,9 +39,7 @@ and you are back where you started.
 
 ## What you need
 
-- Both laptops on the **same network**, both on power. A wired link (USB-C
-  Ethernet on each, or one Thunderbolt cable between them) makes part 4 several
-  times faster than Wi-Fi.
+- Both laptops on the **same network**, both on power.
 - A USB stick with the current NixOS **minimal** ISO (26.05).
 - A new disk passphrase: long and random, stored in Bitwarden **before** you
   start. After part 5 it is only the recovery key.
@@ -173,7 +175,7 @@ chmod 600 /dev/shm/luks-passphrase
 ### 3c. Run the install
 
 This **erases the Framework's disk**. It formats, installs and then stops
-without rebooting, so the home directory can be copied in part 4.
+without rebooting, so the old laptop can leave the tailnet first (part 4).
 
 ```sh
 cd ~/nix-home
@@ -198,29 +200,10 @@ starts over from formatting.
 
 ---
 
-## 4. Copy your home directory (old laptop)
+## 4. Hand over and reboot (old laptop)
 
-The new system is mounted at `/mnt` on the Framework and still running the
-installer, so the copy goes straight onto the new disk.
-
-Left behind on purpose, about 140 GB: `~/Games` and Steam (gaming is off on the
-Framework), caches, and Docker's image store (images are pulled again when
-needed). About 135 GB is copied.
-
-```sh
-sudo rsync -aHAX --numeric-ids --info=progress2 \
-  --exclude='/Games/' \
-  --exclude='/.cache/' \
-  --exclude='/.local/share/Steam/' \
-  --exclude='/.local/share/docker/' \
-  -e "ssh -i $HOME/.ssh/bits" \
-  /home/birgerrydback/ root@$FW:/mnt/home/birgerrydback/
-```
-
-It can be interrupted and restarted; it continues where it stopped. To bring
-`~/Games` along after all, drop that `--exclude` line (79 GB more).
-
-When it has finished:
+The system is installed but the Framework is still in the installer. Before it
+boots for the first time:
 
 ```sh
 # Take the old laptop off the tailnet BEFORE the Framework boots: two machines
@@ -251,6 +234,15 @@ Pull the USB stick when the screen goes dark.
    ls /run/secrets | head          # secrets decrypted
    sudo sbctl status               # sbctl is installed, with an owner GUID
    sudo sbctl verify               # every file on the ESP shows as signed
+   ```
+
+   Then get the repo; the home directory is empty and later steps use it. The
+   GitHub key comes from the secrets, the `github.com-betongsuggan` host alias
+   from Home Manager:
+
+   ```sh
+   git clone git@github.com-betongsuggan:Betongsuggan/nix-home.git ~/nix-home
+   cd ~/nix-home && git switch bits-framework-13-pro
    ```
 
    If `sbctl verify` lists unsigned files, run
@@ -318,7 +310,8 @@ Then by hand:
   are back.
 - **Display, keyboard backlight, touchpad, speakers, microphone, webcam,
   Bluetooth, an external monitor through USB-C.**
-- **Firefox and Slack** open with your sessions; **docker** runs a container.
+- **Firefox and Slack** start (fresh profiles: sign in again); **docker** runs
+  a container.
 
 Known possibilities, none of them blocking:
 
@@ -360,7 +353,27 @@ power-on self-test stays short.
 
 3. Move Deck card #146 to Done.
 
-4. **Old laptop.** It must never run `tailscale up` again: its node key now
+4. **What the clean install left on the old laptop.** Nothing from
+   `/home/birgerrydback` came along. Most of it is rebuilt by Nix or fetched
+   again; these are the things that exist only there, so look through them
+   before the wipe:
+
+   | On the old laptop | How to get it back |
+   |---|---|
+   | Repositories in `~/Development`, `~/nix-home`, `~/nix-vault` | `git clone`. **Unpushed commits, stashes and uncommitted changes are lost**: check each with `git status` and `git stash list` |
+   | Browser profiles (`~/.mozilla`, Chromium) | Sign in again; logins come from Bitwarden. Open tabs, history and extension settings are gone unless synced |
+   | Slack, `gh`, AWS, Pulumi, Docker registry logins | Sign in again |
+   | Claude Code state (`~/.claude`: settings, project memory) | Not recoverable; copy the directory by hand if you want it |
+   | Docker volumes and local databases (`~/.local/share/docker`) | Recreate, or export the ones you need first |
+   | `~/Documents`, `~/Downloads`, `~/Videos` (about 18 GB) | Only by copying |
+   | `~/.ssh/id_ed25519_sk_bootstrap` (the YubiKey's SSH handle) | `ssh-keygen -K` with the YubiKey inserted writes it again |
+   | `~/Games`, Steam (about 100 GB) | Not needed: gaming is off on the Framework |
+
+   The old laptop stays readable until you wipe it, so anything missed can
+   still be fetched over the LAN or with a USB stick. It cannot come back onto
+   the tailnet.
+
+5. **Old laptop.** It must never run `tailscale up` again: its node key now
    belongs to the Framework. When you are sure nothing is missing (give it a
    week), wipe it:
 
