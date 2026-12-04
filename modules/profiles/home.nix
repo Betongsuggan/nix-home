@@ -32,6 +32,10 @@ with lib;
       xdg.userDirs = {
         enable = mkDefault true;
         createDirectories = mkDefault true;
+        # user-dirs.dirs is what apps read; the XDG_*_DIR session variables
+        # are unused (every module takes the paths from these options), so
+        # take Home Manager's new default instead of the legacy export
+        setSessionVariables = mkDefault false;
       };
 
       # Kept small: mpv (media), nvim (text) and `nix run` cover the rest.
