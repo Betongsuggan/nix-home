@@ -148,6 +148,15 @@ in
     # fleet-wide, modules/theming)
     stylix.targets.vicinae.enable = true;
 
+    # Every app vicinae starts gets its own systemd scope (app-<name>-*.scope
+    # in app.slice). Without a prefix it spawns them as its own children,
+    # inside vicinae.service: a restart of the launcher killed Slack and
+    # Steam, and their memory counted as vicinae's. vicinae only detects a
+    # launcher by itself under uwsm, which these sessions don't use
+    programs.vicinae.settings.providers.applications.preferences.launchPrefix = mkIf (
+      launcher.backend == "vicinae"
+    ) "${pkgs.app2unit}/bin/app2unit -t scope --";
+
     my.launcher = {
       inherit (launcher) dmenu;
       show =
