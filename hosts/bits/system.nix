@@ -125,6 +125,9 @@
   my.power-management = {
     cpuVendor = "intel";
     gpuVendor = "intel";
+    # Raise the firmware power budget only while a game runs (gamemode hook,
+    # `gamemoderun %command%`); AC stays on the default balanced profile
+    platformProfiles.gaming = "performance";
   };
   networking.firewall = {
     allowedTCPPorts = [

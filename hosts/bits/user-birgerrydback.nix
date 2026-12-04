@@ -25,9 +25,19 @@
   my.chromium.widevine = false;
   my.firefox.enable = true;
   my.media.enable = true;
-  # Gaming (Steam, Battle.net), the Moonlight client and 3D printing/CAD stay
-  # off on this machine for now; each is one block to bring back (see git
-  # history of this file before the Framework move)
+  # Steam-focused: Proton-GE in Steam's compat list, MangoHud only for games
+  # launched with `mangohud`, no store launchers/Wine prefix managers, no
+  # emulators. Raise the platform profile per game with `gamemoderun
+  # %command%` (my.power-management.platformProfiles.gaming in system.nix).
+  my.games = {
+    enable = true;
+    protonGE.enable = true;
+    tools.enable = false;
+    mangohud.sessionWide = false;
+  };
+  # Battle.net, the Moonlight client and 3D printing/CAD stay off on this
+  # machine for now; each is one block to bring back (see git history of
+  # this file before the Framework move)
   my.file-manager.networkShares.enable = true;
 
   my.notifications.enable = true;

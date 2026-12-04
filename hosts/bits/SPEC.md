@@ -19,7 +19,8 @@ Work laptop for Birger Rydback at Bits: a **Framework Laptop 13 Pro** (Intel Cor
 - Taildrop (`my.taildrop`, on by default for the admin user): Mod+Shift+S sends the clipboard to any tailnet device, phones included; received files land in `~/Downloads/taildrop` and received clipboards go straight to the clipboard. The admin user is the host's tailscale operator
 - Project tracker CLI (`my.deck`, Nextcloud user `birger`): `deck` reads and updates the Nextcloud Deck boards on controller; the app password comes from the vault (`common.yaml` → `/run/secrets/deck-token-birgerrydback`). Claude Code uses it through `.claude/skills/deck`. See `modules/deck/SPEC.md`
 - SMB network share browsing in Thunar (GVFS + Avahi/mDNS discovery)
-- Not on this machine for now (dropped for lightness, each one block to bring back): gaming (Steam, Battle.net), the Moonlight client, 3D printing/CAD (FreeCAD, PrusaSlicer, OpenSCAD), emulation, Syncthing, LocalSend
+- Steam gaming (`my.games`): Steam with Proton-GE in its compatibility list, MangoHud only for games launched with `mangohud %command%`, no store launchers or Wine prefix managers (`tools.enable = false`), no emulators. One GPU, so no `DRI_PRIME`. `gamemoderun %command%` in a game's launch options raises the ACPI platform profile to `performance` while it runs (`my.power-management.platformProfiles.gaming`)
+- Not on this machine for now (dropped for lightness, each one block to bring back): Battle.net, the Moonlight client, 3D printing/CAD (FreeCAD, PrusaSlicer, OpenSCAD), emulation, Syncthing, LocalSend
 - Colemak keyboard layout
 - Theming with the kanagawa scheme (`my.theming.scheme`: stylix apps, the editor's kanagawa.nvim, waybar/Hyprland colors) and Banana cursor
 - Editor: nvim (`modules/editor`) with Nix, Go, Kotlin and TypeScript support
@@ -41,7 +42,7 @@ Work laptop for Birger Rydback at Bits: a **Framework Laptop 13 Pro** (Intel Cor
 - Lean boot/shutdown/rebuild (2026-10-31, card 148). Baseline: 39.7 s cold boot (firmware 13.7, loader 1.8, kernel 0.8, initrd 18.2 incl. typing the LUKS passphrase and the Argon2 KDF, userspace 5.2); shutdown ~5 s with outliers of 11 s and 92 s (a session scope with nvim hung until the 90 s default stop timeout, user services restart-looping meanwhile); evaluation ~35 s cold. Now: stop timeout 10 s for the system and user managers (`DefaultTimeoutStopSec`), loader timeout 0, NixOS manual and the Home Manager options manpage off (~7 s less evaluation; `man` for tools stays). Login stays getty + fingerprint (no autologin: work laptop)
 - Firmware updates via fwupd (deferred to on-demand start); Framework says to use `fwupdmgr`, not a GUI updater
 - Timezone: Europe/Stockholm
-- **Closure**: 11.3 GiB on the Framework (2026-12-04). To re-measure: (`nix path-info -S /run/current-system`; `nix path-info -rs /run/current-system | sort -k2 -n | tail` lists the big ones). The old laptop was at 25.63 GiB on 2026-10-31 with gaming, Moonlight and CAD still on.
+- **Closure**: 11.3 GiB on the Framework (2026-12-04, before Steam came back). To re-measure: (`nix path-info -S /run/current-system`; `nix path-info -rs /run/current-system | sort -k2 -n | tail` lists the big ones). The old laptop was at 25.63 GiB on 2026-10-31 with gaming, Moonlight and CAD still on.
 - The vicinae file indexer is off declaratively (`programs.launcher.vicinae.fileIndex.enable`, default false → `autoIndexing: false` in the store-linked settings.json); nothing to toggle in the UI.
 
 
