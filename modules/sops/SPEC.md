@@ -81,6 +81,7 @@ If the host doesn't need any host-specific encrypted material on first boot, one
 ## Notes
 
 - Per-user secret *delivery* (e.g. SSH keys into `~/.ssh/`) is handled by the NixOS module using `sops.secrets.<name>.{owner,path}`. The home-manager half is only for editing tools.
+- `~/.ssh` is created for the user (0700) by the `sops-ssh-dirs` activation script, which runs before the secrets are placed. sops-nix itself creates missing parent directories as root; on a fresh home directory that left `~/.ssh` root-owned and Home Manager's first activation failed on its first link there.
 - Secrets are looked up in the YAML by the secret name, with `/` interpreted as nested-key separators. Use `sops.secrets.<name>.key` to override the lookup path when the secret name doesn't match the YAML structure.
 - `/etc/ssh/ssh_host_ed25519_key` lives outside `/nix/store` and survives rebuilds, so the host's decryption identity is stable.
 - Plain `sops secrets/<file>.yaml` from a nix-vault clone opens this host's own file with the host key (no YubiKey) and every other file with the YubiKey (PIN once per session, touch per decryption). Requires the host recipient to come **before** `admin_yubikey` in that file's `sops.age` list: sops tries recipients in file order, and a YubiKey stanza first means it asks for the YubiKey before trying the host key. Keep `*host_<name>` first in each `.sops.yaml` rule.

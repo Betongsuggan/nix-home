@@ -12,8 +12,17 @@ let
   cfg = config.my.sops;
 
   # Users who edit nix-vault on this host (Home Manager `my.sops.enable`)
-  editors = attrNames (filterAttrs (_: u: u.my.sops.enable or false) (config.home-manager.users or { }));
+  editors = attrNames (
+    filterAttrs (_: u: u.my.sops.enable or false) (config.home-manager.users or { })
+  );
   hostKey = "/etc/ssh/ssh_host_ed25519_key";
+
+  # user -> names of the registry SSH keys this host's accounts have
+  sshKeys = filterAttrs (_: keys: keys != [ ]) (
+    genAttrs config.my.common.accounts (
+      user: attrNames (inputs.self.lib.hosts.${config.my.common.host}.users.${user}.ssh or { })
+    )
+  );
 in
 {
   imports = [ inputs.sops-nix.nixosModules.sops ];
@@ -44,19 +53,41 @@ in
     # Every registry SSH key of this host's accounts, decrypted to
     # ~/.ssh/<key> from users/<user>/ssh/<key> in the host's secrets file
     sops.secrets = listToAttrs (
-      concatMap (
-        user:
-        map (
-          key:
-          nameValuePair "ssh-${user}-${key}" {
-            key = mkDefault "users/${user}/ssh/${key}";
-            owner = user;
-            mode = "0600";
-            path = "${config.users.users.${user}.home}/.ssh/${key}";
-          }
-        ) (attrNames (inputs.self.lib.hosts.${config.my.common.host}.users.${user}.ssh or { }))
-      ) config.my.common.accounts
+      concatLists (
+        mapAttrsToList (
+          user:
+          map (
+            key:
+            nameValuePair "ssh-${user}-${key}" {
+              key = mkDefault "users/${user}/ssh/${key}";
+              owner = user;
+              mode = "0600";
+              path = "${config.users.users.${user}.home}/.ssh/${key}";
+            }
+          )
+        ) sshKeys
+      )
     );
+
+    # sops-nix creates the missing parents of a secret's `path` as root. On a
+    # fresh home directory that left ~/.ssh root-owned, and Home Manager's
+    # first activation died on its first link there (bits, 2026-12-04). Create
+    # it for the user before the secrets are placed; also repairs a wrong one.
+    system.activationScripts.sops-ssh-dirs = mkIf (sshKeys != { }) {
+      deps = [ "users" ];
+      text = concatMapStrings (
+        user:
+        let
+          u = config.users.users.${user};
+        in
+        ''
+          if [ -d ${u.home} ]; then
+            install -d -m 700 -o ${user} -g ${u.group} ${u.home}/.ssh
+          fi
+        ''
+      ) (attrNames sshKeys);
+    };
+    system.activationScripts.setupSecrets.deps = mkIf (sshKeys != { }) [ "sops-ssh-dirs" ];
 
     # sops identities for each vault editor: this host's age key (from the SSH
     # host key, so `sops` opens this host's own secrets file without the
