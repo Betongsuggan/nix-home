@@ -91,8 +91,7 @@ my.window-manager = {
  `suspendAfter` and the monitor-unplug sleep run `osConfig.my.power-management.sleepAction` (`suspend-then-hibernate` on hosts with `hibernateAfter`). |
 | touchOutput | nullOr str | null | Output name to map touchscreen input to (e.g., "eDP-1") |
  `suspendAfter` and the monitor-unplug sleep run `osConfig.my.power-management.sleepAction` (`suspend-then-hibernate` on hosts with `hibernateAfter`). |
-| idle.dimAfter / lockAfter / screenOffAfter / suspendAfter | int (s); screenOffAfter, suspendAfter nullOr int | 240 / 300 / 330 / 900 | Idle timeouts, shared by hypridle (Hyprland) and swayidle (niri); null screenOffAfter keeps the outputs on, null suspendAfter leaves suspend to the host (logind's IdleAction, which needs the idle hint below) |
- `suspendAfter` and the monitor-unplug sleep run `osConfig.my.power-management.sleepAction` (`suspend-then-hibernate` on hosts with `hibernateAfter`). |
+| idle.dimAfter / lockAfter / screenOffAfter / suspendAfter | int (s); screenOffAfter, suspendAfter nullOr int | 240 / 300 / 330 / 900 | Idle timeouts, shared by hypridle (Hyprland) and swayidle (niri); null screenOffAfter keeps the outputs on, null suspendAfter leaves suspend to the host (logind's IdleAction, which needs the idle hint below) With wluma on (`my.controls.brightness.auto`) the dim pauses `wluma.service` until resume, so wluma doesn't learn the dimmed value. | `suspendAfter` and the monitor-unplug sleep run `osConfig.my.power-management.sleepAction` (`suspend-then-hibernate` on hosts with `hibernateAfter`). |
 
  `suspendAfter` and the monitor-unplug sleep run `osConfig.my.power-management.sleepAction` (`suspend-then-hibernate` on hosts with `hibernateAfter`). |
 ## Session services

@@ -51,6 +51,11 @@ my.controls = {
 | brightness.enable | bool | true | Enable brightness controls |
 | brightness.backend | enum: "light", "brightnessctl" | "light" | Brightness control backend |
 | brightness.notifications | bool | true | Enable brightness change notifications |
+| brightness.auto.enable | bool | false | Automatic brightness from the ambient light sensor with wluma (Home Manager `services.wluma`, IIO sensor) |
+| brightness.auto.output | str | "eDP-1" | Compositor output name of the panel |
+| brightness.auto.backlight | str | (required) | Backlight device under `/sys/class/backlight` (e.g. `intel_backlight`) |
+| brightness.auto.keyboard | null or str | null | Keyboard backlight LED under `/sys/class/leds`, driven by the light level too (e.g. `chromeos::kbd_backlight`) |
+| brightness.auto.screenContent | bool | false | Also adjust for what is on screen (wluma's Wayland capturer); captures frames continuously, so it costs GPU and battery |
 | volume.enable | bool | true | Enable volume controls |
 | volume.backend | enum: "pamixer", "pactl" | "pamixer" | Volume control backend |
 | volume.notifications | bool | true | Enable volume change notifications |
@@ -78,3 +83,4 @@ my.controls = {
 - Power actions use window-manager-specific logout commands (e.g., `hyprctl dispatch exit` for Hyprland).
 - The `power-control menu` command presents a dmenu-based power options menu (requires the `launcher` module).
 - Auto screen rotation uses `iio-sensor-proxy` and only works with Hyprland.
+- `brightness.auto` runs wluma with its `adaptive` predictor: it maps the light level (IIO thresholds night/dark/dim/normal/bright/outdoors) to a brightness and learns from every change it didn't make, so the brightness keys are how it is taught (a few corrections per light condition). It writes the backlight directly (video group) or through logind. Its learnt data is in `~/.local/share/wluma`; delete it to start over. The window-manager idle dim stops `wluma.service` while dimmed and starts it on resume (`my.window-manager.idle.dimCommand`), so idle dimming is not learnt as a preference.

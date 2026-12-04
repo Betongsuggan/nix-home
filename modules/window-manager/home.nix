@@ -295,6 +295,25 @@ in
     };
 
     idle = {
+      # Shared by the idle daemons (hypridle, swayidle). wluma (automatic
+      # brightness) learns from every brightness change it didn't make, so it
+      # is paused while dimmed rather than taught that idle means dark
+      dimCommand = mkOption {
+        type = types.str;
+        readOnly = true;
+        internal = true;
+        default =
+          optionalString config.services.wluma.enable "${pkgs.systemd}/bin/systemctl --user stop wluma.service; "
+          + "${pkgs.brightnessctl}/bin/brightnessctl -s set 10";
+      };
+      undimCommand = mkOption {
+        type = types.str;
+        readOnly = true;
+        internal = true;
+        default =
+          "${pkgs.brightnessctl}/bin/brightnessctl -r"
+          + optionalString config.services.wluma.enable "; ${pkgs.systemd}/bin/systemctl --user start wluma.service";
+      };
       dimAfter = mkOption {
         type = types.int;
         default = 240;

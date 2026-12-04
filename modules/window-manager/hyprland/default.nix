@@ -327,8 +327,8 @@ in
         listener = [
           {
             timeout = config.my.window-manager.idle.dimAfter;
-            on-timeout = "${pkgs.brightnessctl}/bin/brightnessctl -s set 10";
-            on-resume = "${pkgs.brightnessctl}/bin/brightnessctl -r";
+            on-timeout = config.my.window-manager.idle.dimCommand;
+            on-resume = config.my.window-manager.idle.undimCommand;
           }
           # The session's idle hint, for logind's IdleAction (suspendAfter =
           # null). Like every listener it honours inhibits, which hypridle

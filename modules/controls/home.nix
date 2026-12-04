@@ -51,6 +51,33 @@ with lib;
         type = types.bool;
         default = true;
       };
+
+      # wluma: brightness from an ambient light sensor, learnt from the
+      # manual adjustments made in each light condition
+      auto = {
+        enable = mkEnableOption "automatic brightness from the ambient light sensor (wluma)";
+        output = mkOption {
+          description = "Compositor output name of the built-in panel";
+          type = types.str;
+          default = "eDP-1";
+        };
+        backlight = mkOption {
+          description = "Backlight device under /sys/class/backlight";
+          type = types.str;
+          example = "intel_backlight";
+        };
+        keyboard = mkOption {
+          description = "Keyboard backlight LED under /sys/class/leds, also driven by the light level; null leaves it alone";
+          type = types.nullOr types.str;
+          default = null;
+          example = "chromeos::kbd_backlight";
+        };
+        screenContent = mkEnableOption ''
+          adjusting for what is on screen as well (wluma's Wayland capturer:
+          a dark page gets a brighter backlight). Captures frames all the
+          time, so it costs GPU and battery
+        '';
+      };
     };
 
     volume = {

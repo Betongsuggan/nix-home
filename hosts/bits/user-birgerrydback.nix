@@ -46,6 +46,13 @@
   my.controls = {
     enable = true;
     brightness.backend = "brightnessctl";
+    # Ambient light sensor (hardware.sensor.iio, nixos-hardware) drives the
+    # panel and the keyboard backlight; brightness keys teach it
+    brightness.auto = {
+      enable = true;
+      backlight = "intel_backlight";
+      keyboard = "chromeos::kbd_backlight";
+    };
   };
 
   my.theming.scheme = "kanagawa";
