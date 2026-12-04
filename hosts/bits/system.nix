@@ -118,8 +118,8 @@
   };
   my.fingerprint = {
     enable = true;
-    # Framework's Goodix reader; expected to be supported by libfprint itself
-    # like the old laptop's 27c6:658c. Confirm the id (`lsusb | grep 27c6`)
+    # Framework's Goodix reader (27c6:609c), supported by libfprint itself
+    # (goodixmoc)
     driver = "generic";
   };
   my.power-management = {

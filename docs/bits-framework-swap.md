@@ -9,9 +9,9 @@ It is a clean install: **no files from the old home directory are copied.**
 The home directory starts empty and Home Manager fills in the configuration.
 Part 7 lists what that leaves behind.
 
-Written 2026-12-02 against branch `bits-framework-13-pro`. Nothing in here has
-been run on the real machine; where a step depends on hardware, it says what to
-check and what to do if the check fails.
+Written 2026-12-02 against branch `bits-framework-13-pro` and run on the real
+machine on 2026-12-04; what that run corrected is folded in. Where a step
+depends on hardware, it says what to check and what to do if the check fails.
 
 ## How it works
 
@@ -40,7 +40,8 @@ and you are back where you started.
 ## What you need
 
 - Both laptops on the **same network**, both on power.
-- A USB stick with the current NixOS **minimal** ISO (26.05).
+- A USB stick with a current NixOS ISO. The graphical 26.11 one was used: a
+  newer kernel than the minimal 26.05 image and NetworkManager for Wi-Fi.
 - A new disk passphrase: long and random, stored in Bitwarden **before** you
   start. After part 5 it is only the recovery key.
 - A PIN for the daily TPM unlock (digits or text, your choice).
@@ -71,8 +72,13 @@ and you are back where you started.
 3. Write the ISO to the USB stick (replace `sdX`; check with `lsblk`):
 
    ```sh
-   sudo dd if=nixos-minimal-26.05-x86_64-linux.iso of=/dev/sdX bs=4M status=progress oflag=sync
+   ISO=nixos-graphical-26.11-x86_64-linux.iso
+   sudo dd if=$ISO of=/dev/sdX bs=4M status=progress oflag=sync
+   sudo cmp -n $(stat -c %s $ISO) $ISO /dev/sdX && echo STICK-OK
    ```
+
+   Do not skip the `cmp`: a stick written on a flaky port booted into
+   "emergency mode" (`failed to mount /sysroot/nix/.ro-store`) on swap day.
 
 ---
 
@@ -233,7 +239,7 @@ Pull the USB stick when the screen goes dark.
    tailscale status | head -3      # this machine as 100.64.0.1
    ls /run/secrets | head          # secrets decrypted
    sudo sbctl status               # sbctl is installed, with an owner GUID
-   sudo sbctl verify               # every file on the ESP shows as signed
+   sudo sbctl verify               # all signed, except the `kernel-*` file
    ```
 
    Then get the repo; the home directory is empty and later steps use it. The
@@ -245,9 +251,11 @@ Pull the USB stick when the screen goes dark.
    cd ~/nix-home && git switch bits-framework-13-pro
    ```
 
-   If `sbctl verify` lists unsigned files, run
-   `sudo nixos-rebuild switch --flake ~/nix-home#bits` and check again. Do not
-   go on with unsigned files.
+   `EFI/nixos/kernel-*.efi` showing as "not signed" is by design: the signed
+   boot image carries the hashes of the kernel and the initrd and checks them.
+   Never sign it by hand, the hash would no longer match. If any **other** file
+   is unsigned, run `sudo nixos-rebuild switch --flake ~/nix-home#bits` and
+   check again before going on.
 
 3. **Put the firmware in Setup Mode.** Reboot, **F2**, **Administer Secure
    Boot**. For each of **PK Options**, **KEK Options** and **DB Options**:
@@ -291,7 +299,6 @@ Pull the USB stick when the screen goes dark.
 
 ```sh
 ssh controller true && echo ok              # SSH identity and tailnet
-vulkaninfo --summary | grep deviceName      # Intel Arc on the ANV driver
 swapon --show                               # only /dev/dm-*, no zram
 cat /sys/module/zswap/parameters/enabled    # Y
 lsmod | grep -E "^xe|cros_ec|framework"     # GPU driver and the EC module
