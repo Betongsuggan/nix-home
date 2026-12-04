@@ -34,6 +34,7 @@ my.power-management = {
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | enable | bool | false | Enable power management |
+| chargeLimit | null or int 1-100 | null | Stop charging at this percentage (TLP `STOP_CHARGE_THRESH_BAT0`/`BAT1`); needs a TLP battery plugin for the machine (ThinkPad, Framework's `56-framework`, ...). `tlp fullcharge` charges to 100 % once |
 | cpuVendor | null or "amd" or "intel" | null | CPU vendor for vendor-specific power settings (P-State, energy policy, platform profile) |
 | gpuVendor | null or "amd" or "intel" or "nvidia" | null | GPU vendor for vendor-specific power settings |
 | powerModes.ac | str | "powersave" | CPU scaling governor on AC; with amd_pstate/intel_pstate, `powersave` lets the energy-performance preference (balance_performance on AC) steer, while `performance` would pin it |

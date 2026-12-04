@@ -332,7 +332,7 @@ Optional, once it all works:
 
 ```sh
 fwupdmgr refresh && fwupdmgr get-updates && fwupdmgr update   # firmware
-sudo framework_tool --charge-limit 80                          # spare the battery on the desk
+# the 80 % charge limit is declarative (my.power-management.chargeLimit, TLP)
 nix path-info -Sh /run/current-system                          # closure size, for the SPEC
 ```
 
@@ -374,7 +374,7 @@ power-on self-test stays short.
    | Docker volumes and local databases (`~/.local/share/docker`) | Recreate, or export the ones you need first |
    | `~/Documents`, `~/Downloads`, `~/Videos` (about 18 GB) | Only by copying |
    | `~/.ssh/id_ed25519_sk_bootstrap` (the YubiKey's SSH handle) | `ssh-keygen -K` with the YubiKey inserted writes it again |
-   | `~/Games`, Steam (about 100 GB) | Not needed: gaming is off on the Framework |
+   | `~/Games`, Steam (about 100 GB) | Steam is back (20d24bd), but downloads games again; Battle.net in `~/Games` stays off |
 
    The old laptop stays readable until you wipe it, so anything missed can
    still be fetched over the LAN or with a USB stick. It cannot come back onto

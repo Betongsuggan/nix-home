@@ -103,6 +103,18 @@ in
   options.my.power-management = {
     enable = mkEnableOption "Enable power management";
 
+    chargeLimit = mkOption {
+      type = types.nullOr (types.ints.between 1 100);
+      default = null;
+      example = 80;
+      description = ''
+        Stop charging at this percentage (TLP's STOP_CHARGE_THRESH_*, for
+        BAT0 and BAT1; TLP skips a battery that isn't there). Needs a TLP
+        battery plugin for the machine (ThinkPad, Framework, ...).
+        `tlp fullcharge` charges to 100 % once.
+      '';
+    };
+
     cpuVendor = mkOption {
       type = types.nullOr (
         types.enum [
@@ -296,6 +308,11 @@ in
           SOUND_POWER_SAVE_ON_BAT = 1;
           SOUND_POWER_SAVE_CONTROLLER = "Y";
         }
+
+        (mkIf (cfg.chargeLimit != null) {
+          STOP_CHARGE_THRESH_BAT0 = cfg.chargeLimit;
+          STOP_CHARGE_THRESH_BAT1 = cfg.chargeLimit;
+        })
 
         # AMD CPU-specific settings
         (mkIf (cfg.cpuVendor == "amd") {

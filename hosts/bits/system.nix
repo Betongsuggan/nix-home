@@ -125,6 +125,8 @@
   my.power-management = {
     cpuVendor = "intel";
     gpuVendor = "intel";
+    # Spare the battery on the desk; `tlp fullcharge` before a trip
+    chargeLimit = 80;
     # Raise the firmware power budget only while a game runs (gamemode hook,
     # `gamemoderun %command%`); AC stays on the default balanced profile
     platformProfiles.gaming = "performance";
