@@ -42,6 +42,9 @@ in
       {
         my.profiles.workstation.enable = mkDefault true;
         my.power-management.enable = mkDefault true;
+        # Sleep ends in hibernate after 2 h on battery where the disk layout
+        # has a hibernate target; plain suspend otherwise
+        my.power-management.hibernateAfter = mkIf (config.boot.resumeDevice != "") (mkDefault "2h");
         # Roams onto guest networks; a captive portal cannot be reached
         # through the tailnet's DNS without this
         my.network-manager.captivePortal.enable = mkDefault true;

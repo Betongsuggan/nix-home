@@ -140,9 +140,6 @@
     gpuVendor = "intel";
     # Spare the battery on the desk; `tlp fullcharge` before a trip
     chargeLimit = 80;
-    # Only s2idle on Panther Lake, which drains in a bag; after 2 h on
-    # battery the suspend becomes a hibernate (swap LV, TPM PIN on resume)
-    hibernateAfter = "2h";
     # Raise the firmware power budget only while a game runs (gamemode hook,
     # `gamemoderun %command%`); AC stays on the default balanced profile
     platformProfiles.gaming = "performance";
