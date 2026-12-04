@@ -79,6 +79,25 @@ let
     ",highres,auto,1"
   ];
 
+  # `enable_output <name>` for the lid and monitor scripts: a bare
+  # `keyword monitor "<name>, enable"` replaces the output's rule with
+  # Hyprland's defaults (scale 1), so re-apply its configured rule, matched by
+  # name or by `desc:<description>`, else the catch-all. Needs hyprctl().
+  enableOutput = ''
+    enable_output() {
+      desc=$(hyprctl -j monitors all \
+        | ${pkgs.jq}/bin/jq -r --arg n "$1" '.[] | select(.name == $n) | .description')
+      for key in "$1" "desc:$desc"; do
+        case "$key" in
+          ${concatMapStrings (m: ''
+            ${escapeShellArg m.name}) hyprctl keyword monitor ${escapeShellArg (monitorRule m)}; return ;;
+          '') (wmLib.outputList config.my.window-manager.monitors)}
+        esac
+      done
+      hyprctl keyword monitor "$1,highres,auto,1"
+    }
+  '';
+
   # The shared keymap (my.window-manager.keybinds) as Hyprland binds
   hyprMod = {
     Mod = "SUPER";
@@ -148,6 +167,7 @@ let
   lidSwitch = pkgs.writeShellScriptBin "hypr-lid-switch" ''
     # Usage: hypr-lid-switch <close|open>
     hyprctl() { ${pkgs.hyprland}/bin/hyprctl "$@"; }
+    ${enableOutput}
     internal=$(hyprctl -j monitors all \
       | ${pkgs.jq}/bin/jq -r '[.[] | select(.name | startswith("eDP"))][0].name // empty')
     externals=$(hyprctl -j monitors all \
@@ -164,7 +184,7 @@ let
         fi
         ;;
       open)
-        [ -n "$internal" ] && hyprctl keyword monitor "$internal, enable"
+        [ -n "$internal" ] && enable_output "$internal"
         hyprctl dispatch dpms on
         ;;
     esac
@@ -179,6 +199,7 @@ let
   # lid event).
   monitorWatch = pkgs.writeShellScriptBin "hypr-monitor-watch" ''
     hyprctl() { ${pkgs.hyprland}/bin/hyprctl "$@"; }
+    ${enableOutput}
     export HYPRLAND_INSTANCE_SIGNATURE=''${HYPRLAND_INSTANCE_SIGNATURE:-$(${pkgs.coreutils}/bin/ls -t "$XDG_RUNTIME_DIR/hypr" | ${pkgs.coreutils}/bin/head -1)}
     # Only monitor removals reach the shell loop; the socket carries every
     # focus/workspace event
@@ -193,7 +214,7 @@ let
           internal=$(hyprctl -j monitors all \
             | ${pkgs.jq}/bin/jq -r '[.[] | select(.name | startswith("eDP")) | select(.disabled)][0].name // empty')
           [ -n "$internal" ] || continue
-          hyprctl keyword monitor "$internal, enable"
+          enable_output "$internal"
           hyprctl dispatch dpms on
           if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
             ${pkgs.systemd}/bin/systemctl ${sleepAction}

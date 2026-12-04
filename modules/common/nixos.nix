@@ -8,6 +8,13 @@
 with lib;
 
 let
+  # Background Nix maintenance never competes with interactive work
+  idleScheduling = {
+    Nice = 19;
+    IOSchedulingClass = "idle";
+    CPUSchedulingPolicy = "idle";
+  };
+
   cfg = config.my.common;
   # Hosts this one wakes (lib.hosts.<host>.wol.relay), and the dispatcher the
   # `wake` SSH account is confined to: it runs `wake-<target>` and nothing else
@@ -92,6 +99,14 @@ in
       SystemMaxUse=200M
     '';
 
+    # NixOS never restarts logind on a switch (it would end every session),
+    # and doesn't reload it either, so changed lid/idle settings only took
+    # effect at the next boot. logind reloads its config on SIGHUP, keeping
+    # sessions
+    systemd.services.systemd-logind.reloadTriggers = [
+      config.environment.etc."systemd/logind.conf".source
+    ];
+
     boot.loader = mkIf config.my.common.systemd-boot {
       systemd-boot = {
         enable = true;
@@ -157,13 +172,8 @@ in
       };
     };
 
-    systemd.services = genAttrs [ "nix-gc" "nix-optimise" ] (_: {
-      serviceConfig = {
-        Nice = 19;
-        IOSchedulingClass = "idle";
-        CPUSchedulingPolicy = "idle";
-      };
-    });
+    systemd.services.nix-gc.serviceConfig = idleScheduling;
+    systemd.services.nix-optimise.serviceConfig = idleScheduling;
 
     # Basic common system packages for all devices, plus `wake-<host>` for
     # every host this one wakes (lib.hosts.<host>.wol.relay): the relay sits
