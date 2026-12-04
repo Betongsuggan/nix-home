@@ -51,6 +51,9 @@
   my.theming.scheme = "kanagawa";
   my.window-manager = {
     composeKey = "ralt";
+    # 2880x1920 panel at 1.5: 1920x1280 logical, an exact divisor (Hyprland
+    # rejects scales that give fractional sizes). Mode stays the highest one
+    monitors.eDP-1.scale = 1.5;
     # No autostart: Chromium and Slack are both Electron apps that cost ~1-1.5 W
     # idle and were the top CPU consumers at every login. Launch them from the
     # Vicinae launcher when they're actually wanted.
