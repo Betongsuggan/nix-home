@@ -115,6 +115,32 @@ in
       '';
     };
 
+    hibernateAfter = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "2h";
+      description = ''
+        Sleep as suspend-then-hibernate: hibernate after this long suspended
+        (systemd time span, HibernateDelaySec) when on battery. Applies to the
+        lid, the idle timeout and the suspend binds (they all follow
+        `sleepAction`). Needs a resume device. null: plain suspend.
+      '';
+    };
+
+    sleepAction = mkOption {
+      type = types.enum [
+        "suspend"
+        "suspend-then-hibernate"
+      ];
+      readOnly = true;
+      default = if cfg.enable && cfg.hibernateAfter != null then "suspend-then-hibernate" else "suspend";
+      defaultText = literalExpression ''"suspend-then-hibernate" with hibernateAfter set, else "suspend"'';
+      description = ''
+        The systemctl verb and logind action for "sleep" on this host; Home
+        Manager modules read it as `osConfig.my.power-management.sleepAction`.
+      '';
+    };
+
     cpuVendor = mkOption {
       type = types.nullOr (
         types.enum [
@@ -264,8 +290,8 @@ in
     # and battery alike). Inactivity suspend is unaffected (hypridle).
     # Note: Hyprland handles locking via bindl on lid switch events
     services.logind.settings.Login = {
-      HandleLidSwitch = "suspend"; # No external display: suspend
-      HandleLidSwitchExternalPower = "suspend"; # Same on AC
+      HandleLidSwitch = cfg.sleepAction; # No external display: sleep
+      HandleLidSwitchExternalPower = cfg.sleepAction; # Same on AC
       HandleLidSwitchDocked = "ignore"; # External display connected: stay awake
     };
 
@@ -349,7 +375,18 @@ in
         assertion = cfg.platformProfiles.gaming != null -> config.programs.gamemode.enable;
         message = "my.power-management.platformProfiles.gaming needs programs.gamemode (set my.games.enable for a user)";
       }
+      {
+        assertion = cfg.hibernateAfter != null -> config.boot.resumeDevice != "";
+        message = "my.power-management.hibernateAfter needs boot.resumeDevice (a swap device to hibernate to)";
+      }
     ];
+
+    # On AC the delay timer re-arms instead of hibernating: plugged in, a
+    # quick resume is worth more than the battery it would save
+    systemd.sleep.settings.Sleep = mkIf (cfg.hibernateAfter != null) {
+      HibernateDelaySec = cfg.hibernateAfter;
+      HibernateOnACPower = false;
+    };
 
     # The platform profile is written by the user's gamemode hook, so the
     # legacy aggregate file (what TLP writes too) is group-writable for

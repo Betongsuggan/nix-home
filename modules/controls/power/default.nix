@@ -1,5 +1,6 @@
 {
   config,
+  osConfig,
   lib,
   pkgs,
   ...
@@ -7,6 +8,8 @@
 with lib;
 
 let
+  # "suspend" or "suspend-then-hibernate" (modules/power-management)
+  sleepAction = osConfig.my.power-management.sleepAction;
   cfg = config.my.controls.power;
 
   # Build dmenu commands with specific prompts
@@ -93,7 +96,7 @@ let
       suspend)
         # Use systemctl to trigger proper suspend
         ${notifySuspend}
-        ${pkgs.systemd}/bin/systemctl suspend
+        ${pkgs.systemd}/bin/systemctl ${sleepAction}
         ;;
 
       hibernate)

@@ -1,5 +1,6 @@
 {
   config,
+  osConfig,
   lib,
   pkgs,
   ...
@@ -7,6 +8,8 @@
 with lib;
 
 let
+  # "suspend" or "suspend-then-hibernate" (modules/power-management)
+  sleepAction = osConfig.my.power-management.sleepAction;
   wmLib = import ../lib.nix { inherit lib; };
 
   # `session-idle-hint true|false`: logind sees a Wayland session as idle only
@@ -193,7 +196,7 @@ let
           hyprctl keyword monitor "$internal, enable"
           hyprctl dispatch dpms on
           if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
-            ${pkgs.systemd}/bin/systemctl suspend
+            ${pkgs.systemd}/bin/systemctl ${sleepAction}
           fi
           ;;
       esac
@@ -334,7 +337,7 @@ in
         }
         ++ optional (config.my.window-manager.idle.suspendAfter != null) {
           timeout = config.my.window-manager.idle.suspendAfter;
-          on-timeout = "${pkgs.systemd}/bin/systemctl suspend";
+          on-timeout = "${pkgs.systemd}/bin/systemctl ${sleepAction}";
         };
       };
     };

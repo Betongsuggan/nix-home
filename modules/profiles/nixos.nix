@@ -134,7 +134,7 @@ in
         # a running stream). SSH and the backup's SFTP sessions are never idle,
         # so a woken restic target stays up for the whole run.
         services.logind.settings.Login = {
-          IdleAction = mkDefault "suspend";
+          IdleAction = mkDefault config.my.power-management.sleepAction;
           IdleActionSec = mkDefault "30min";
         };
 

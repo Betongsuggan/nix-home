@@ -1,5 +1,6 @@
 {
   config,
+  osConfig,
   lib,
   pkgs,
   ...
@@ -7,6 +8,8 @@
 with lib;
 
 let
+  # "suspend" or "suspend-then-hibernate" (modules/power-management)
+  sleepAction = osConfig.my.power-management.sleepAction;
   cfg = config.my.window-manager.niri;
 
   wmLib = import ../lib.nix { inherit lib; };
@@ -100,7 +103,7 @@ in
       }
       ++ optional (config.my.window-manager.idle.suspendAfter != null) {
         timeout = config.my.window-manager.idle.suspendAfter;
-        command = "${pkgs.systemd}/bin/systemctl suspend";
+        command = "${pkgs.systemd}/bin/systemctl ${sleepAction}";
       };
       events =
         if cfg.lockscreen.enable then

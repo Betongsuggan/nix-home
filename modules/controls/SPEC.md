@@ -74,7 +74,7 @@ my.controls = {
 - The `brightness-control` script accepts flags: `-i <amount>` (increase), `-d <amount>` (decrease). Amounts are percentage points of max brightness.
 - The `volume-control` script accepts flags: `-i <amount>` (increase), `-d <amount>` (decrease), `-m` (toggle mute).
 - The `media-player` script accepts arguments: `play`, `next`, `previous`, `status`.
-- The `power-control` script accepts arguments: `suspend`, `hibernate`, `logout`, `reboot`, `shutdown`, `lock`, `menu`, `status`.
+- The `power-control` script accepts arguments: `suspend`, `hibernate`, `logout`, `reboot`, `shutdown`, `lock`, `menu`, `status`. `suspend` runs the host's `osConfig.my.power-management.sleepAction` (suspend-then-hibernate where `hibernateAfter` is set).
 - Power actions use window-manager-specific logout commands (e.g., `hyprctl dispatch exit` for Hyprland).
 - The `power-control menu` command presents a dmenu-based power options menu (requires the `launcher` module).
 - Auto screen rotation uses `iio-sensor-proxy` and only works with Hyprland.
