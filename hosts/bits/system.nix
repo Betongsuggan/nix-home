@@ -104,6 +104,19 @@
     127.0.0.1 bits.execute-api.localhost.localstack.cloud
   '';
 
+  # Framework's Windows speaker tuning (Dolby, from its driver bundle) as a
+  # PipeWire filter on the speakers; bypassed while headphones are on the
+  # jack. See modules/audio/SPEC.md
+  my.audio.speakerTuning = {
+    enable = true;
+    driver = {
+      url = "https://downloads.frame.work/driver/Framework_Laptop_13_Intel_Core_Ultra_Series3_driver_bundle_W11_v101_2026_06_05.exe";
+      hash = "sha256-MldDaPzaX/OmqfZKHC9ZOWLNRInmOT7irrqmCXlJut8=";
+    };
+    xmlName = "DEV_0285_SUBSYS_F111000F_PCI_SUBSYS_000FF111.xml";
+    targetSink = "alsa_output.pci-0000_00_1f.3.analog-stereo";
+  };
+
   my.docker.enable = true;
   # Off: only ever used for offline Netflix downloads. The old laptop's
   # reason (Android surfaces crossing from its discrete GPU to the iGPU and

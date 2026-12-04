@@ -6,7 +6,45 @@
   ...
 }:
 with lib;
+let
+  cfg = config.my.audio;
+  speakerTuning = pkgs.callPackage ./speaker-tuning.nix {
+    inherit (cfg.speakerTuning)
+      driver
+      xmlName
+      targetSink
+      variant
+      extraArgs
+      ;
+  };
 
+  # A/B by ear: the same switch the package's headphone hook flips
+  # (filter.smart.disabled in WirePlumber's `filters` metadata)
+  speakerTuningToggle = pkgs.writeShellApplication {
+    name = "speaker-tuning";
+    runtimeInputs = with pkgs; [
+      pipewire
+      jq
+    ];
+    text = ''
+      id=$(pw-dump | jq -r '.[] | select(.info.props["node.name"]? == "effect_input.Dolby_${
+        toUpper (substring 0 1 cfg.speakerTuning.variant)
+      }${substring 1 (-1) cfg.speakerTuning.variant}") | .id')
+      [ -n "$id" ] || { echo "speaker filter not loaded" >&2; exit 1; }
+      case "''${1:-status}" in
+        on) pw-metadata -n filters -d "$id" filter.smart.disabled >/dev/null ;;
+        off) pw-metadata -n filters "$id" filter.smart.disabled true >/dev/null ;;
+        status) ;;
+        *) echo "usage: speaker-tuning [on|off|status]" >&2; exit 64 ;;
+      esac
+      if pw-metadata -n filters "$id" filter.smart.disabled | grep -q "value:'true'"; then
+        echo off
+      else
+        echo on
+      fi
+    '';
+  };
+in
 {
   # nix-gaming's low-latency PipeWire module (min quantum, the RT module,
   # pulse client request/quantum and node latency), maintained upstream
@@ -15,6 +53,48 @@ with lib;
   options.my.audio = {
     enable = mkEnableOption "Enable sound hardware";
     lowLatency = mkEnableOption "Low-latency mode for gaming";
+
+    speakerTuning = {
+      enable = mkEnableOption "the vendor's Windows speaker tuning as a PipeWire filter on the speakers";
+      driver = {
+        url = mkOption {
+          type = types.str;
+          description = "Vendor driver download (.exe/.msi/.zip) holding the Dolby tuning XML";
+        };
+        hash = mkOption {
+          type = types.str;
+          description = "Hash of the driver download (`nix store prefetch-file`)";
+        };
+      };
+      xmlName = mkOption {
+        type = types.str;
+        example = "DEV_0285_SUBSYS_F111000F_PCI_SUBSYS_000FF111.xml";
+        description = "Tuning XML in the driver, named after the codec and its subsystem id (/proc/asound/card*/codec#*)";
+      };
+      targetSink = mkOption {
+        type = types.str;
+        example = "alsa_output.pci-0000_00_1f.3.analog-stereo";
+        description = "PipeWire node name of the speakers' sink (`pw-cli ls Node`); the filter attaches to it";
+      };
+      variant = mkOption {
+        type = types.enum [
+          "balanced"
+          "detailed"
+          "warm"
+        ];
+        default = "balanced";
+        description = "Dolby IEQ voicing; balanced is Dolby's default";
+      };
+      extraArgs = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [
+          "--enable"
+          "dialog"
+        ];
+        description = "Extra dolby_to_pipewire flags (`--disable`/`--enable` a stage)";
+      };
+    };
   };
 
   config = mkIf config.my.audio.enable {
@@ -49,15 +129,23 @@ with lib;
       };
       pulse.enable = true;
 
+      # Filter-chain conf for PipeWire and the speaker-port hook for
+      # WirePlumber come from one package; its passthru.requiredLv2Packages
+      # (LSP, Calf) reach PipeWire's LV2_PATH through configPackages
+      configPackages = optional cfg.speakerTuning.enable speakerTuning;
+      wireplumber.configPackages = optional cfg.speakerTuning.enable speakerTuning;
+
       # nix-gaming's defaults: 48 kHz, quantum 64. Its ALSA-level overrides
       # stay off: forcing S32LE and a rate breaks HDMI sinks
       lowLatency.enable = config.my.audio.lowLatency;
     };
 
-    environment.systemPackages = with pkgs; [
-      pavucontrol
-      libfreeaptx
-    ];
+    environment.systemPackages =
+      (with pkgs; [
+        pavucontrol
+        libfreeaptx
+      ])
+      ++ optional cfg.speakerTuning.enable speakerTuningToggle;
 
     #hardware.pulseaudio = {
     #  enable = true;
