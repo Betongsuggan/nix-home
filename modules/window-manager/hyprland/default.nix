@@ -402,8 +402,10 @@ in
         auth = {
           fingerprint = {
             enabled = true;
-            ready_message = "Scan fingerprint to unlock";
-            present_message = "Scanning...";
+            ready_message = "Touch the fingerprint sensor to unlock";
+            # goodixmoc (bits) reports a finger only once the image is taken,
+            # right before the match, so this is the "verifying" moment
+            present_message = "Fingerprint read, verifying...";
           };
         };
 
@@ -425,7 +427,8 @@ in
             inner_color = "rgb(${lib.strings.removePrefix "#" config.my.theming.colors.primary.background})";
             font_color = "rgb(${lib.strings.removePrefix "#" config.my.theming.colors.primary.foreground})";
             fade_on_empty = false;
-            placeholder_text = "<i>$FPRINTPROMPT</i>";
+            # The fingerprint status has its own label below
+            placeholder_text = "<i>Password</i>";
             hide_input = false;
             position = "0, -50";
             halign = "center";
@@ -440,6 +443,25 @@ in
             font_size = 64;
             font_family = "monospace";
             position = "0, 150";
+            halign = "center";
+            valign = "center";
+          }
+          # Fingerprint status, readable at a glance: ready, verifying, retry
+          # hints ($FPRINTPROMPT), and below it why the reader stopped
+          # ($FPRINTFAIL, e.g. too many attempts); both redraw on every event
+          {
+            text = "$FPRINTPROMPT";
+            color = "rgb(${lib.strings.removePrefix "#" config.my.theming.colors.primary.foreground})";
+            font_size = 16;
+            position = "0, -110";
+            halign = "center";
+            valign = "center";
+          }
+          {
+            text = "$FPRINTFAIL";
+            color = "rgb(${lib.strings.removePrefix "#" config.my.theming.colors.normal.red})";
+            font_size = 14;
+            position = "0, -140";
             halign = "center";
             valign = "center";
           }
