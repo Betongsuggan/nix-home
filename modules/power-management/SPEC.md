@@ -35,7 +35,7 @@ my.power-management = {
 |--------|------|---------|-------------|
 | enable | bool | false | Enable power management |
 | chargeLimit | null or int 1-100 | null | Stop charging at this percentage (TLP `STOP_CHARGE_THRESH_BAT0`/`BAT1`); needs a TLP battery plugin for the machine (ThinkPad, Framework's `56-framework`, ...). `tlp fullcharge` charges to 100 % once |
-| hibernateAfter | null or str | null | Sleep as suspend-then-hibernate: after this long suspended on battery (systemd time span, `HibernateDelaySec`) the machine hibernates; on AC it stays suspended (`HibernateOnACPower = false`). Needs `boot.resumeDevice` (asserted) |
+| hibernateAfter | null or str | null | Sleep as suspend-then-hibernate: after this long suspended on battery (systemd time span, `HibernateDelaySec`) the machine hibernates; on AC it stays suspended (`HibernateOnACPower = false`). Needs `boot.resumeDevice` (asserted). Also sets `/sys/power/image_size` to 0 (tmpfiles): the image holds no page cache, so hibernate and resume are faster (7.5 GB → a few GB on bits) at the cost of a cold cache after resume |
 | sleepAction | "suspend" or "suspend-then-hibernate" (read-only) | derived | What "sleep" means on this host: `suspend-then-hibernate` when enabled with `hibernateAfter`, else `suspend`. The lid (logind), the gaming-station `IdleAction`, and in Home Manager (`osConfig.my.power-management.sleepAction`) the idle timeout (hypridle/swayidle), the Hyprland monitor-unplug sleep and `power-control suspend` all use it |
 | cpuVendor | null or "amd" or "intel" | null | CPU vendor for vendor-specific power settings (P-State, energy policy, platform profile) |
 | gpuVendor | null or "amd" or "intel" or "nvidia" | null | GPU vendor for vendor-specific power settings |

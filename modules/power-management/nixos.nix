@@ -388,6 +388,13 @@ in
       HibernateOnACPower = false;
     };
 
+    # Smallest hibernation image: the kernel drops page cache instead of
+    # saving it (the default target is 2/5 of RAM; 7.5 GB on bits), so the
+    # write and the resume are shorter, at the cost of a cold cache afterwards
+    systemd.tmpfiles.rules = mkIf (cfg.hibernateAfter != null) [
+      "w /sys/power/image_size - - - - 0"
+    ];
+
     # The platform profile is written by the user's gamemode hook, so the
     # legacy aggregate file (what TLP writes too) is group-writable for
     # `video`, like the backlight in the laptop profile
