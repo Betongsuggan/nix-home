@@ -20,10 +20,11 @@ let
 
   brightnessBackend = pkgs.brightnessctl;
 
-  cmds = {
-    set = "${brightnessBackend}/bin/brightnessctl set";
-    get = "${brightnessBackend}/bin/brightnessctl get";
-  };
+  # Percentages on brightnessctl's exponential curve (raw = max * (pct/100)^4),
+  # close to how bright it looks: the steps are fine at the low end (perceived
+  # 10 % is 0.01 % of the raw range) instead of linear 10 % being the dimmest
+  # lit step. brightnessctl never goes below raw 1, so 0 % is not "off"
+  brightnessctl = "${brightnessBackend}/bin/brightnessctl --class=backlight --exponent=4";
 
   brightnessControl = pkgs.writeShellScriptBin "brightness-control" ''
     #!/usr/bin/env bash
@@ -32,15 +33,14 @@ let
     do
         case "''${option}"
             in
-            i) ${cmds.set} +''${OPTARG}%;;
-            d) ${cmds.set} ''${OPTARG}%-;;
+            i) ${brightnessctl} set +''${OPTARG}%;;
+            d) ${brightnessctl} set ''${OPTARG}%-;;
         esac
     done
 
-    # Calculate percentage for brightnessctl (raw value / max * 100)
-    current="$(${cmds.get})"
-    max="$(${brightnessBackend}/bin/brightnessctl max)"
-    brightness="$((current * 100 / max))"
+    # Percentage on the same curve (machine-readable info, 4th field)
+    brightness="$(${brightnessctl} --machine-readable info 2>/dev/null | cut -d, -f4)"
+    brightness="''${brightness%\%}"
 
     ${notifyBrightness}
   '';

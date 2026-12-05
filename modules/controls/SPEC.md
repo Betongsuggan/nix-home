@@ -49,7 +49,7 @@ my.controls = {
 | enable | bool | false | Enable system controls |
 | windowManager | enum: "hyprland", "i3", "niri", "sway", "generic" | `my.window-manager.backend` ("generic" without one) | Window manager type for controls integration |
 | brightness.enable | bool | true | Enable brightness controls |
-| brightness.backend | enum: "light", "brightnessctl" | "light" | Brightness control backend |
+| brightness.backend | enum: "brightnessctl" | "brightnessctl" | Brightness control backend |
 | brightness.notifications | bool | true | Enable brightness change notifications |
 | brightness.auto.enable | bool | false | Automatic brightness from the ambient light sensor with wluma (Home Manager `services.wluma`, IIO sensor) |
 | brightness.auto.output | str | "eDP-1" | Compositor output name of the panel |
@@ -76,7 +76,7 @@ my.controls = {
 - Automatically enables the `notifications` module when active. All notifications use the central category presets from the notifications module (volume, brightness, media, power, system, workspace, time), giving a coherent look: bold category header, short headline, optional one-line detail, progress bars for volume/brightness.
 - Provides the following CLI scripts: `brightness-control`, `volume-control`, `media-player`, `power-control`, `time-notifier`, `workspace-notifier`, `battery-notifier`, `system-notifier`.
 - `battery-notifier` (Mod+B) shows percentage, current battery power draw (W, from upower) and time left/to full.
-- The `brightness-control` script accepts flags: `-i <amount>` (increase), `-d <amount>` (decrease). Amounts are percentage points of max brightness.
+- The `brightness-control` script accepts flags: `-i <amount>` (increase), `-d <amount>` (decrease). Amounts are percentage points on brightnessctl's exponential curve (`--exponent=4`, raw = max × (pct/100)⁴), which tracks perceived brightness: the low end has fine steps (perceived 10 % is 0.01 % of the raw range), and the bottom is raw 1, never 0. The notification shows the same perceived percentage.
 - The `volume-control` script accepts flags: `-i <amount>` (increase), `-d <amount>` (decrease), `-m` (toggle mute).
 - The `media-player` script accepts arguments: `play`, `next`, `previous`, `status`.
 - The `power-control` script accepts arguments: `suspend`, `hibernate`, `logout`, `reboot`, `shutdown`, `lock`, `menu`, `status`. `suspend` runs the host's `osConfig.my.power-management.sleepAction` (suspend-then-hibernate where `hibernateAfter` is set).
