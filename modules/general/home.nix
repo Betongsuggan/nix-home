@@ -18,10 +18,9 @@ with lib;
       XDG_DATA_HOME = "$HOME/.local/share";
     };
 
-    # The one process monitor (htop and btop went): on AMD/Intel bottom
-    # attributes GPU load per process from each process's DRM fdinfo (gpu% =
-    # engine time, gmem% = VRAM) and shows GPU memory and temperatures in the
-    # widgets.
+    # The GPU-aware monitor: on AMD/Intel bottom attributes GPU load per
+    # process from each process's DRM fdinfo (gpu% = engine time, gmem% =
+    # VRAM) and shows GPU memory and temperatures in the widgets.
     programs.bottom = {
       enable = true;
       settings = {
@@ -45,6 +44,10 @@ with lib;
         ];
       };
     };
+
+    # btop next to it for the overview; it has no per-process GPU attribution
+    programs.btop.enable = true;
+    stylix.targets.btop.enable = true;
 
     # CLI tools wanted on every machine, headless ones included
     home.packages = with pkgs; [
