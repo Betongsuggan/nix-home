@@ -49,6 +49,11 @@ in
   };
 
   config = lib.mkIf anyGames {
+    # Steam's srt-logger copies the client's output into the journal on top of
+    # its own rotated logs/console-linux.txt: ~200k lines a day of
+    # glXGetMscRateOML noise, which pushed everything else past SystemMaxUse
+    my.games.steam.env.SRT_LOGGER_USE_JOURNAL = lib.mkDefault "0";
+
     programs.steam = {
       enable = true;
       package = pkgs.steam.override { extraEnv = config.my.games.steam.env; };
