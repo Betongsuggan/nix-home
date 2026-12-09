@@ -23,6 +23,11 @@ let
       command = "${pkgs.ghostty}/bin/ghostty";
       withCwd = cwd: "${pkgs.ghostty}/bin/ghostty --working-directory=\"${cwd}\"";
     };
+    # A client of the session's foot server (socket-activated)
+    foot = {
+      command = "${config.programs.foot.package}/bin/footclient";
+      withCwd = cwd: "${config.programs.foot.package}/bin/footclient --working-directory=\"${cwd}\"";
+    };
   };
   selected = backends.${cfg.backend};
   terminalCommand = selected.command;
@@ -34,6 +39,7 @@ in
     ./alacritty
     ./urxvt
     ./ghostty
+    ./foot
   ];
 
   options.my.terminal = {
@@ -145,6 +151,20 @@ in
         description = "Ghostty keybindings (list of 'key=action' strings)";
         type = types.listOf types.str;
         default = [ ];
+      };
+    };
+
+    foot = {
+      enable = mkOption {
+        description = "Enable foot terminal";
+        type = types.bool;
+        default = cfg.enable && cfg.backend == "foot";
+      };
+
+      extraSettings = mkOption {
+        description = "Extra foot.ini settings (merged into `programs.foot.settings`)";
+        type = types.attrs;
+        default = { };
       };
     };
   };

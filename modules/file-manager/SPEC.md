@@ -35,6 +35,7 @@ my.file-manager = {
 | enable | bool | false | Enable file manager |
 | backend | enum: "thunar", "nautilus", "dolphin", "pcmanfm" | "thunar" | File manager backend to use |
 | networkShares.enable | bool | false | Browse SMB/Samba network shares; auto-enables Avahi (mDNS) on the system |
+| yazi.enable | bool | true | yazi, the terminal file manager (`programs.yazi`), opened with `y` |
 | bookmarks | list of string | [] | Bookmark paths for the sidebar (format: `file:///path` or `file:///path Label`) |
 | terminalOverride | function or null | null | Override for terminal command with working directory; if null, uses `config.my.terminal.commandWithCwd` |
 
@@ -73,3 +74,7 @@ When `backend = "thunar"`, the Thunar sub-module is automatically enabled and pr
 - The Thunar sub-module writes custom actions to `~/.config/Thunar/uca.xml` and tumbler config to `~/.config/tumbler/tumbler.rc`.
 - System services (xfconf, Thunar, GVFS, Tumbler, udisks2, Polkit) are enabled automatically — no need for a separate system enable.
 - SMB support itself comes from GVFS; `networkShares` only adds discovery. Hosts that don't advertise via mDNS or NetBIOS (e.g. Windows machines using WS-Discovery only) won't appear in "Network" but can still be reached by typing `smb://hostname/share` in the path bar.
+
+## yazi (terminal)
+
+`y` opens yazi in the current directory and leaves the shell where yazi was quit (the Home Manager wrapper, for bash, fish and nushell). Vim keys throughout: `hjkl` to move, `/` to find, `z` to jump with zoxide, `Space` to select, `y`/`x`/`p` to yank/cut/paste files, `r` to rename, `Enter` to open with the default app, `~` for help. Preview helpers (ffmpeg, poppler, 7-Zip, resvg, fd, ripgrep, fzf, zoxide) are on yazi's own PATH only. Images show in terminals with sixel or the kitty protocol (foot, Ghostty), not in Alacritty. Themed by `stylix.targets.yazi`. lf stays in `my.general` for headless machines.

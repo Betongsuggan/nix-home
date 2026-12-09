@@ -1,6 +1,6 @@
 # Terminal
 
-Configures a terminal emulator with support for Alacritty, urxvt, and Ghostty backends. Provides shared font, color, and opacity settings, and exposes an internal API (`my.terminal.command`, `my.terminal.commandWithCwd`) for other modules to launch the configured terminal.
+Configures a terminal emulator with support for Alacritty, urxvt, Ghostty and foot backends. Provides shared font, color, and opacity settings, and exposes an internal API (`my.terminal.command`, `my.terminal.commandWithCwd`) for other modules to launch the configured terminal.
 
 ## Usage
 
@@ -19,7 +19,7 @@ my.terminal = {
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | enable | bool | false | Enable terminal configuration |
-| backend | enum ["alacritty" "urxvt" "ghostty"] | "alacritty" | Terminal emulator backend to use |
+| backend | enum ["alacritty" "urxvt" "ghostty" "foot"] | "alacritty" | Terminal emulator backend to use |
 | font.family | nullOr str | null | Terminal font family (inherits from theme if null) |
 | font.size | int | 12 | Terminal font size |
 | colors.useTheme | bool | true | Use theme colors for terminal |
@@ -32,10 +32,12 @@ my.terminal = {
 | ghostty.enable | bool | (true if backend == "ghostty") | Enable Ghostty terminal |
 | ghostty.extraSettings | attrs | {} | Extra Ghostty settings (merged into `programs.ghostty.settings`) |
 | ghostty.keybindings | listOf str | [] | Ghostty keybindings (list of "key=action" strings) |
+| foot.enable | bool | (true if backend == "foot") | Enable foot |
+| foot.extraSettings | attrs | {} | Extra foot.ini settings (merged into `programs.foot.settings`) |
 
 ## Clipboard
 
-There is one clipboard, shared by every program on the desktop, and every backend here is set so that *highlighting text copies it* (`selection.save_to_clipboard` in Alacritty, `copy-on-select = clipboard` in Ghostty). Four ways in, three ways out:
+There is one clipboard, shared by every program on the desktop, and every backend here is set so that *highlighting text copies it* (`selection.save_to_clipboard` in Alacritty, `copy-on-select = clipboard` in Ghostty, `selection-target = both` in foot). Four ways in, three ways out:
 
 | Where | Copy | Paste |
 |---|---|---|
@@ -59,3 +61,14 @@ Beyond this host: Mod+Shift+S sends the clipboard to another tailnet device (`mo
 - **Alacritty is themed by stylix**: `colors.useTheme` toggles the stylix alacritty target (colors, font, opacity as a whole); `font.size` is wired to `stylix.fonts.sizes.terminal` and `opacity` to `stylix.opacity.terminal`. `alacritty.extraSettings` merges via the module system — use `lib.mkForce` to override a stylix-set leaf (e.g. `font.normal.style`, which stylix sets to "Regular").
 - Ghostty and urxvt keep manual theming from `config.my.theming.*` (no stylix target enabled).
 - Ghostty is configured through `programs.ghostty`; like alacritty, its colors, font and opacity come from stylix (`stylix.targets.ghostty`, on with `colors.useTheme`). Emoji codepoints are routed to Noto Color Emoji because Ghostty ignores fontconfig fallback.
+- **foot** (`programs.foot`, themed by `stylix.targets.foot`) runs as one server per session, started by its socket (`foot-server.socket`, foot's own units) on the first window rather than at login; `my.terminal.command` is `footclient`. It draws images (sixel), so yazi shows image previews.
+- **Keyboard-only selection in foot.** foot has no vi mode like Alacritty's, so the scrollback goes to Neovim instead:
+
+  | Keys | What happens |
+  |---|---|
+  | Ctrl+Shift+Space | the whole scrollback opens read-only in Neovim in a new window, at the bottom: move with any motion, `/` to search, `v`/`V`/Ctrl+V to select, `y` to copy to the clipboard, `q` to close |
+  | Ctrl+Shift+G | the same with only the last command's output (needs prompt marks, OSC 133: nushell and fish emit them, bash doesn't) |
+  | Ctrl+Shift+R | foot's incremental search; Ctrl+W/Ctrl+Shift+W extend the match word by word, Enter keeps the selection (copied) |
+  | Ctrl+Shift+O | URL hints: type the label shown next to a link to open it |
+
+  The pager is `foot-scrollback`, a footclient window with app id `foot-scrollback`.

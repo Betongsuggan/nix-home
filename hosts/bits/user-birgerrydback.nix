@@ -46,6 +46,7 @@
     osd.enable = true;
   };
   my.network-monitor.enable = true;
+  my.terminal.backend = "foot";
 
   my.controls = {
     enable = true;

@@ -59,6 +59,12 @@ in
       '';
     };
 
+    yazi.enable =
+      mkEnableOption "yazi, the terminal file manager (vi keys, previews; images in foot/kitty/ghostty)"
+      // {
+        default = true;
+      };
+
     bookmarks = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -124,6 +130,34 @@ in
 
     # Automatically enable the selected file manager backend
     my.file-manager.thunar.enable = mkIf (cfg.backend == "thunar") (mkDefault true);
+
+    # The terminal companion: `y` opens it and cds the shell to where it was
+    # left. Previews of text, code, archives, PDFs and video stills; images
+    # need a terminal with sixel or the kitty protocol (foot, not Alacritty)
+    programs.yazi = mkIf cfg.yazi.enable {
+      enable = true;
+      shellWrapperName = "y";
+      enableBashIntegration = true;
+      enableFishIntegration = true;
+      enableNushellIntegration = true;
+      extraPackages = with pkgs; [
+        ffmpeg-headless # video thumbnails
+        poppler-utils # PDF previews
+        p7zip # archive listing
+        jq
+        fd
+        ripgrep
+        fzf
+        zoxide
+        resvg # SVG previews
+      ];
+      settings.mgr = {
+        sort_by = "natural";
+        sort_dir_first = true;
+        linemode = "size";
+      };
+    };
+    stylix.targets.yazi.enable = cfg.yazi.enable;
 
     # Generate GTK bookmarks file if bookmarks are specified
     home.file.".config/gtk-3.0/bookmarks" = mkIf (cfg.bookmarks != [ ]) {
