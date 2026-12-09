@@ -176,6 +176,7 @@ in
               "grafana"
               "search"
               "photos"
+              "atuin"
             ]
           ++ [
             # Home-LAN devices, reachable from tailnet peers via the subnet
@@ -314,6 +315,7 @@ in
         "dns.${domain}"
         "grafana.${domain}"
         config.my.search.domain
+        config.my.atuin.server.domain
       ];
       vhosts.vaultwarden = {
         domain = "vault.${domain}";
@@ -352,6 +354,11 @@ in
         upstream = "http://127.0.0.1:${toString config.my.monitoring.port}";
         extraConfig = tailnetOnly;
       };
+      vhosts.atuin = {
+        inherit (config.my.atuin.server) domain;
+        upstream = "http://127.0.0.1:${toString config.my.atuin.server.port}";
+        extraConfig = tailnetOnly;
+      };
       vhosts.search = {
         inherit (config.my.search) domain;
         upstream = "http://127.0.0.1:${toString config.my.search.port}";
@@ -361,6 +368,13 @@ in
 
   # Metasearch for the fleet's browsers (modules/search/SPEC.md)
   my.search.enable = true;
+
+  # Shell-history sync for the fleet (modules/atuin). Registration stays open
+  # until the accounts exist, then goes back off
+  my.atuin.server = {
+    enable = true;
+    openRegistration = true;
+  };
 
   # Photo library at photos.rydback.net, tailnet only; the module adds its
   # own vhost. Originals and the database dump are in the restic set below
@@ -472,6 +486,7 @@ in
       "nextcloud"
       "onlyoffice"
       config.services.immich.database.name
+      "atuin"
     ];
     location = "/var/backups/postgresql";
   };

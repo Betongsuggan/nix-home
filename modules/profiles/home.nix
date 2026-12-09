@@ -54,6 +54,8 @@ with lib;
         communication.enable = mkDefault true;
         file-manager.enable = mkDefault true;
         launcher.enable = mkDefault true;
+        # Shell history search and sync (modules/atuin)
+        atuin.enable = mkDefault true;
         window-manager.enable = mkDefault true;
       };
     })

@@ -276,6 +276,13 @@ rec {
     url = "https://search.${domain}";
   };
 
+  # The shell-history sync server (modules/atuin, on controller, tailnet
+  # only); every atuin client syncs here.
+  atuin = {
+    domain = "atuin.${domain}";
+    url = "https://atuin.${domain}";
+  };
+
   tailnet = {
     inherit baseDomain;
     # headscale, served by controller
