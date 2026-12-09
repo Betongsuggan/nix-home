@@ -20,7 +20,7 @@ my.notifications = {
 | backend | enum | "dunst" | Which notification daemon to use: "dunst", "mako", "swaync" |
 | osd.enable | bool | false | Show `osd.categories` with swayosd (centred icon + bar, no history) instead of as notifications |
 | osd.categories | list of category | ["volume" "brightness"] | Categories routed to the OSD |
-| panel | null or argv (read-only) | per backend | Shows missed notifications: swaync toggles its panel, dunst pops the history, mako restores. Bound to Mod+Shift+N |
+| panel | null or argv (read-only) | per backend | Shows missed notifications: swaync toggles its panel (through `swaync-panel`, which fills in the clock), dunst pops the history, mako restores. Bound to Mod+Shift+N |
 | dnd | null or argv (read-only) | per backend | Toggles do-not-disturb (swaync; dunst pauses); null on mako. Bound to Mod+Ctrl+N |
 
 ### Backend-specific options
@@ -36,6 +36,7 @@ my.notifications = {
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | swaync.settings | attrs | {} | Additional swaync `config.json` settings (recursively merged with defaults) |
+| swaync.panel | package (read-only) | | `swaync-panel [toggle\|open\|close]`, for keybinds and gestures |
 
 **mako:**
 
@@ -62,10 +63,16 @@ my.notifications = {
   | recording | Recording | media-record | normal | recording | 3s |
 
 - The `progress` argument (0-100) renders a progress bar (dunst `int:value` hint), used by volume, brightness, and battery.
-- Icon names (presets and per-call overrides) must resolve in dunst's icon path, which home-manager builds from Papirus-Light 24x24 contexts (`actions`, `apps`, `devices`, `status`, `places`, ...) but **not `panel/`** — panel-only icons like `battery-good-charging` or `network-wireless-disconnected` silently render icon-less.
+- Icon names (presets and per-call overrides) must resolve in dunst's icon path, which home-manager builds from the Papirus 24x24 contexts (theme from `stylix.icons`) (`actions`, `apps`, `devices`, `status`, `places`, ...) but **not `panel/`** — panel-only icons like `battery-good-charging` or `network-wireless-disconnected` silently render icon-less.
 - The dunst backend uses dunstify and supports features like stack tags for replacing notifications and hint-based progress bars.
-- The swaync backend uses notify-send; the stack tag becomes the `x-canonical-private-synchronous` hint, so e.g. network notifications replace each other. Top right, overlay layer, with a control-center panel (title with "Clear", do-not-disturb, MPRIS player, notification history grouped per app). Colors and font from stylix (`stylix.targets.swaync`); this module adds the corner radius (`my.theming.cornerRadius`), an accent border and a translucent panel background that Hyprland blurs (layer rules in `modules/window-manager/hyprland`). Discord is `muted`: no popup, still in the panel (dunst's `skip_display`).
-- The OSD (`osd.enable`) runs `swayosd-server` as a user service; `send` for an OSD category renders `swayosd-client --custom-icon <icon> --custom-progress <0..1> --custom-progress-text <summary>`, or `--custom-message <summary>` without progress (volume muted). The control scripts don't change. Styled from `my.theming.colors` (background, foreground, blue bar) with a pill shape.
+- The swaync backend uses notify-send; the stack tag becomes the `x-canonical-private-synchronous` hint, so e.g. network notifications replace each other. Popups sit top right on the overlay layer: one card each with padding, a 4 px accent edge on the left (blue normal, grey low, red with a red tint critical), 48 px icons, relative timestamps; Discord is `muted` (no popup, still in the panel, dunst's `skip_display`).
+- **The swaync panel** (Mod+Shift+N, or a 4-finger swipe left on the touchpad; 4 fingers right closes it), top to bottom: clock and date; quick actions (Wi-Fi, Bluetooth, Audio, Displays, Clipboard: the launcher's menus; Screenshot of a region; Lock through `loginctl lock-session`; Power menu), each closing the panel before it runs; volume (swaync's PulseAudio widget, default sink) and brightness (its backlight widget, on hosts with `my.controls.brightness.auto.backlight`); do not disturb; the media player; the notification list grouped per app, with "Clear all".
+- Keyboard: Tab / Shift+Tab move through buttons, sliders and switches (focus is drawn as a blue outline), Space/Enter press, arrow keys move a slider; Up/Down walk the notifications, Delete dismisses one, Shift+C clears all, D toggles do-not-disturb, Esc closes (`keyboard-shortcuts`). Touch: every target is at least 64 px high, sliders have a 22 px knob, notifications swipe away.
+- **Clock.** swaync has no clock widget and its labels are fixed text, so `swaync-panel` (what Mod+Shift+N and the gesture run, `my.notifications.swaync.panel`) writes the time and date into a copy of the config at `$XDG_RUNTIME_DIR/swaync/config.json`, reloads it and opens the panel; the unit starts swaync with `--config` on that copy (written by `ExecStartPre`). A reload keeps the notifications and an open panel. The time is the moment of opening; it doesn't tick while the panel stays open.
+- **Why no custom sliders.** swaync's generic `slider` widget reads the getter's output line by line and blanks it when the pipe's end-of-file is handled before the process exit, so getters raced to 0 (same for toggle buttons' `update-command`, hence the do-not-disturb switch instead of a toggle button). The built-in volume and backlight widgets don't run commands. The backlight slider is linear in the raw value, unlike the brightness keys' perceptual curve (`--exponent=4`), so it sits far left at everyday brightness; the keys and wluma stay the main way to set it. Every widget command runs as `/bin/sh -c "<command>"` built with printf, so commands must not contain double quotes.
+- Styling: swaync loads its own stylesheet (layout) first; this module sets its CSS variables from the base16 scheme (`config.lib.stylix.colors`) and adds the look; stylix's swaync target supplies only the font (`colors.enable = false`, its stylesheet has no layout). The panel background is 97 % opaque (set on `.control-center` directly, the `--cc-bg` variable does not reach it), so it stays readable on battery when Hyprland's blur is off.
+- The OSD (`osd.enable`) runs `swayosd-server` as a user service; `send` for an OSD category renders `swayosd-client --custom-icon <icon>-symbolic --custom-progress <0..1> --custom-progress-text <summary>`, or `--custom-message <summary>` without progress (volume muted). Symbolic icons take the OSD's text colour; the volume icon follows the level (`audio-volume-low/medium/high-symbolic`). The control scripts don't change. Styled from `my.theming.colors` (background, foreground, blue bar) with a pill shape.
+- Icons come from the desktop icon theme (Papirus-Dark, `stylix.icons` in `modules/theming`). The GTK4 daemons (swaync, swayosd) need it: without a theme they found no themed icons at all.
 - The mako backend uses notify-send from libnotify; mako is themed by stylix (`stylix.targets.mako`), and `mako.settings` is passed to `services.mako.settings`.
 - The dunst backend auto-enables the launcher module for dmenu context menu support.
 - Installs the Papirus icon theme for notification icons.

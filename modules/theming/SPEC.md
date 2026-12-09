@@ -34,6 +34,8 @@ my.theming = {
 | scheme | enum (schemes.nix) | "gruvbox" | Color scheme: the base16 scheme stylix uses, the editor's colorscheme and the `colors` palette |
 | colors.{primary.{background,foreground},normal.*,bright.*,gray,orange} | str | the scheme's terminal palette | Colors for modules stylix doesn't theme (waybar, wofi, polybar, niri, Hyprland borders); override single colors per host |
 
+Icon theme: Papirus (`stylix.icons`: Papirus-Dark with the dark polarity, Papirus-Light with light), written to GTK 3/4 `settings.ini` and dconf. GTK4 layer-shell daemons (swaync, swayosd) have no other way to find icons, as no Adwaita is installed; dunst takes its theme from the same setting.
+
 ## Notes
 
 - The default color scheme is gruvbox (dark, medium contrast).

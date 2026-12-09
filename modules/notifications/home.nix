@@ -171,7 +171,14 @@ let
       ...
     }:
     let
-      iconFlag = optionalString (icon != null) "--custom-icon ${icon}";
+      # Symbolic icons are recoloured with the OSD's text colour; the volume
+      # icon follows the level (low/medium/high) at run time
+      iconName =
+        if icon == "audio-volume-high" && progress != null then
+          ''"$(v=${toString progress}; if [ "$v" -ge 67 ]; then echo high; elif [ "$v" -ge 34 ]; then echo medium; else echo low; fi | sed 's/^/audio-volume-/; s/$/-symbolic/')"''
+        else
+          "${icon}-symbolic";
+      iconFlag = optionalString (icon != null) "--custom-icon ${iconName}";
       valueFlags =
         if progress != null then
           ''--custom-progress "$(${pkgs.gawk}/bin/awk -v p="${toString progress}" 'BEGIN { print p / 100 }')" --custom-progress-text "${summary}"''
@@ -210,11 +217,8 @@ let
       "${pkgs.mako}/bin/makoctl"
       "restore"
     ];
-    swaync = [
-      "${config.services.swaync.package}/bin/swaync-client"
-      "--toggle-panel"
-      "--skip-wait"
-    ];
+    # Fills in the panel's clock before it opens (swaync/default.nix)
+    swaync = [ (getExe' cfg.swaync.panel "swaync-panel") ];
   };
   dndCmd = {
     dunst = [

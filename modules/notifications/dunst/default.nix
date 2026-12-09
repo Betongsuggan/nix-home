@@ -30,18 +30,16 @@ in
     # Dunst uses systemd (graphical-session.target) for all window managers
     services.dunst = {
       enable = true;
-      iconTheme = {
-        name = "Papirus-Light";
-        package = pkgs.papirus-icon-theme;
-        size = "24x24";
-      };
+      # Theme (Papirus) from stylix.icons (modules/theming); only the size here
+      iconTheme.size = "24x24";
       settings = mkMerge [
         {
           global = {
             layer = "overlay";
             follow = "keyboard";
             markup = "full";
-            dmenu = if config.my.launcher.enable then config.my.launcher.dmenu { } else "${pkgs.coreutils}/bin/true";
+            dmenu =
+              if config.my.launcher.enable then config.my.launcher.dmenu { } else "${pkgs.coreutils}/bin/true";
             show_indicators = false;
             format = "<b>%a</b>\\n%s\\n%b";
             width = "(0,400)";

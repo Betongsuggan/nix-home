@@ -663,7 +663,18 @@ in
           "3, vertical, workspace"
           "3, left, dispatcher, movefocus, l"
           "3, right, dispatcher, movefocus, r"
-        ];
+        ]
+        # 4 fingers pull the notification panel in from the right and push
+        # it back out
+        ++ optionals (config.my.notifications.enable && config.my.notifications.backend == "swaync") (
+          let
+            panel = getExe' config.my.notifications.swaync.panel "swaync-panel";
+          in
+          [
+            "4, left, dispatcher, exec, ${panel} open"
+            "4, right, dispatcher, exec, ${panel} close"
+          ]
+        );
 
         gestures = {
           # Viewport follows the fingers (swipe down = workspace below),

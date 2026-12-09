@@ -131,7 +131,7 @@ let
                   messages: [{role: "system", content: $system}, {role: "user", content: $text}]}' \
                 | curl -sS --fail-with-body --connect-timeout 30 --max-time 300 \
                     -H 'Content-Type: application/json' -d @- ${escapeShellArg "${cfg.llm.url}/api/chat"} \
-                | jq -ec '.message.content | fromjson | select(.title and .note and (.actions | type == "array"))' \
+                | jq -ec '.message.content | fromjson | select((.title | type == "string" and length > 0) and (.note | type == "string" and length > 0) and (.actions | type == "array"))' \
                 || echo "$fallback"
             ''
           else

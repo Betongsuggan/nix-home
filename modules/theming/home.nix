@@ -152,6 +152,16 @@ in
 
       cursor = { inherit (cfg.cursor) name package size; };
 
+      # The desktop's icon theme (GTK's gtk-icon-theme-name): without one,
+      # GTK4 layer-shell apps (swaync, swayosd) find no themed icons at all,
+      # since there is no Adwaita here to fall back on
+      icons = {
+        enable = true;
+        package = pkgs.papirus-icon-theme;
+        dark = "Papirus-Dark";
+        light = "Papirus-Light";
+      };
+
       fonts = {
         monospace = { inherit (cfg.font) name package; };
         # sansSerif/serif/emoji keep stylix defaults (DejaVu + Noto Color
