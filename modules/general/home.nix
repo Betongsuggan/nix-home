@@ -1,5 +1,6 @@
 {
   config,
+  osConfig,
   lib,
   pkgs,
   ...
@@ -51,9 +52,21 @@ with lib;
 
     # nh wraps nixos-rebuild: build tree (nom) and a package diff of the
     # new generation. GC stays with nix.gc (modules/common), so no nh clean.
+    # The flake path is baked into the wrapper rather than set as a session
+    # variable: those only reach shells started after a fresh login, and
+    # NH_OS_FLAKE in the environment still wins (--set-default). The
+    # attribute is the registry name (bits), not the hostname (bits-nixos)
     programs.nh = {
       enable = true;
-      osFlake = "${config.home.homeDirectory}/nix-home";
+      package = pkgs.symlinkJoin {
+        name = "nh-${pkgs.nh.version}";
+        paths = [ pkgs.nh ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/nh --set-default NH_OS_FLAKE ${config.home.homeDirectory}/nix-home#${osConfig.my.common.host}
+        '';
+        inherit (pkgs.nh) meta;
+      };
     };
 
     # CLI tools wanted on every machine, headless ones included
