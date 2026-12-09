@@ -47,6 +47,7 @@
   };
   my.network-monitor.enable = true;
   my.terminal.backend = "foot";
+  my.shell.backend = "nushell";
 
   my.controls = {
     enable = true;

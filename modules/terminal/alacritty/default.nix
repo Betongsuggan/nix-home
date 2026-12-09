@@ -20,6 +20,10 @@ in
           # See "Clipboard" in SPEC.md.
           selection.save_to_clipboard = mkDefault true;
         }
+        # The interactive shell (my.shell.backend), when it isn't the login shell
+        (mkIf (config.my.shell.enable && config.my.shell.command != null) {
+          terminal.shell.program = config.my.shell.command;
+        })
         # Explicit family override still supported; wins over stylix
         (mkIf (cfg.font.family != null) {
           font.normal.family = mkForce cfg.font.family;

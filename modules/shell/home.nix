@@ -49,11 +49,23 @@ with lib;
       default = [ "${config.home.homeDirectory}/.cargo/bin" ];
     };
 
+    # The interactive shell the terminals start (read-only); null means the
+    # account's login shell, which stays bash on every host
+    command = mkOption {
+      type = types.nullOr types.str;
+      internal = true;
+      readOnly = true;
+      description = "Interactive shell terminals start instead of the login shell, or null";
+    };
+
     bash = {
+      # Always on with the module: bash stays the login shell (it sources the
+      # Home Manager session variables) and the script shell, whatever
+      # `backend` the terminals run
       enable = mkOption {
         description = "Enable bash shell";
         type = types.bool;
-        default = config.my.shell.enable && config.my.shell.backend == "bash";
+        default = config.my.shell.enable;
       };
 
       extraInit = mkOption {
@@ -112,5 +124,17 @@ with lib;
     };
 
     home.sessionPath = config.my.shell.extraPaths;
+
+    my.shell.command =
+      {
+        bash = null;
+        fish = getExe config.programs.fish.package;
+        nushell = getExe config.programs.nushell.package;
+      }
+      .${config.my.shell.backend};
+
+    # `z <part of a path>` jumps to the best match of the visited folders
+    # (`zi` picks with fzf); in every enabled shell
+    programs.zoxide.enable = true;
   };
 }

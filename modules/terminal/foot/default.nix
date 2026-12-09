@@ -58,6 +58,10 @@ in
         (mkIf (cfg.font.family != null) {
           main.font = mkForce "${cfg.font.family}:size=${toString cfg.font.size}";
         })
+        # The interactive shell (my.shell.backend), when it isn't the login shell
+        (mkIf (config.my.shell.enable && config.my.shell.command != null) {
+          main.shell = config.my.shell.command;
+        })
         cfg.foot.extraSettings
       ];
     };
