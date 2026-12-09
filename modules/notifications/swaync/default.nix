@@ -95,6 +95,12 @@ in
 
     services.swaync = {
       enable = true;
+      # Vim keys in the panel (j/k, g/G, x/d, o, q), and Tab, Space and the
+      # arrows left to GTK, which swaync otherwise swallows (so focus could
+      # never reach the buttons and sliders)
+      package = pkgs.swaynotificationcenter.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./vim-keys.patch ];
+      });
       settings = recursiveUpdate {
         positionX = "right";
         positionY = "top";
@@ -107,8 +113,8 @@ in
         control-center-margin-top = 10;
         control-center-margin-bottom = 10;
         control-center-margin-right = 10;
-        notification-window-width = 400;
-        notification-icon-size = 48;
+        notification-window-width = 360;
+        notification-icon-size = 32;
         notification-body-image-height = 120;
         notification-body-image-width = 200;
         notification-grouping = true;
@@ -222,20 +228,20 @@ in
           --text-color-disabled: #${c.base03};
           --bg-selected: #${c.base0D};
           --border-radius: ${toString radius}px;
-          --notification-icon-size: 48px;
-          --font-size-summary: 1.05rem;
-          --font-size-body: 0.95rem;
+          --notification-icon-size: 32px;
+          --font-size-summary: 0.95rem;
+          --font-size-body: 0.88rem;
           --mpris-button-hover: rgba(${rgb "base05"}, 0.15);
         }
 
         /* Popups: off the screen edge, one card each, urgency on the left edge */
         .floating-notifications .notification-row {
-          padding: 6px 6px 0 0;
+          padding: 4px 6px 0 0;
         }
         .notification-row .notification-background .notification {
           border: 1px solid var(--noti-border-color);
           border-left: 4px solid #${c.base0D};
-          padding: 4px;
+          padding: 2px;
         }
         .notification-row .notification-background .notification.low {
           border-left-color: #${c.base03};
@@ -245,7 +251,7 @@ in
           background: rgba(${rgb "base08"}, 0.18);
         }
         .notification-row .notification-background .notification .notification-default-action .notification-content {
-          padding: 10px 12px;
+          padding: 6px 10px;
         }
         .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
           font-weight: 700;

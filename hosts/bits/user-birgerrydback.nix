@@ -51,6 +51,8 @@
   # Mod+Shift+R records a voice note into Nextcloud Notes and the Deck Inbox
   my.voice-notes.enable = true;
   my.terminal.backend = "kitty";
+  # Swipe in from the right edge of the screen: notification panel
+  my.window-manager.hyprland.touchscreen.enable = true;
   my.shell.backend = "nushell";
 
   my.controls = {

@@ -5,6 +5,7 @@ Work laptop for Birger Rydback at Bits: a **Framework Laptop 13 Pro** (Intel Cor
 ## Key Features
 
 - Hyprland compositor using the built-in scrolling layout configured to mimic niri's scrollable tiling (see `modules/window-manager/SPEC.md` for the niri-equivalent keybinds), with Vicinae launcher (wifi and bluetooth extensions; monitors through monitormenu)
+- Touchscreen (`CSW1322:00 3558:14FD`, hid-multitouch): Hyprland touch gestures through hyprgrass (`my.window-manager.hyprland.touchscreen.enable`): swipe in from the right edge for the notification panel, three fingers to change workspace
 - Development tooling: toolchains (Go, Node, Python, Kotlin) and cloud tools (LocalStack, AWS CLI/CDK, Terraform) come from each repository's own dev shell (`flake.nix` + `.envrc` with `use flake`, cached by nix-direnv; `~/Development/cloud` has one), not from the system: `my.development` keeps only gh, Claude Code and opencode (`infra.enable = false`, no language flags). The editor keeps its Go and TypeScript language servers (`my.editor.languages`); Kotlin is gone from the editor. Plus direnv, git and the SSH agent
 - Firefox browser (home-manager managed, `my.firefox.enable`) with Slack
 - Built-in panel (`eDP-1`, 2880x1920 at 120 Hz) at scale 2 (`my.window-manager.monitors.eDP-1.scale`): 1440x960 logical; integer, so no fractional rescaling (XWayland apps such as Steam stay sharp). 1.5 (1920x1280) was used until 2026-12-04; external monitors get the window-manager default (highest mode, scale 1)

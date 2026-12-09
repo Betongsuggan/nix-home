@@ -1,0 +1,64 @@
+--- a/src/controlCenter/controlCenter.vala
++++ b/src/controlCenter/controlCenter.vala
+@@ -146,6 +146,7 @@
+             switch (Gdk.keyval_name (keyval)) {
+                 case "Escape" :
+                 case "Caps_Lock":
++                case "q":
+                     this.set_visibility (false);
+                     return;
+             }
+--- a/src/controlCenter/widgets/notifications/notifications.vala
++++ b/src/controlCenter/widgets/notifications/notifications.vala
+@@ -290,12 +290,22 @@
+         }
+ 
+         public bool key_press_event_cb (uint keyval, uint keycode, Gdk.ModifierType state) {
++            // Focus movement, activation and sliders stay with GTK
++            switch (Gdk.keyval_name (keyval)) {
++                case "Tab":
++                case "ISO_Left_Tab":
++                case "space":
++                case "Left":
++                case "Right":
++                    return false;
++            }
+             if (!(list_box.get_focus_child () is NotificationGroup)) {
+                 navigate_to_first_notification ();
+             }
+             unowned NotificationGroup group = (NotificationGroup) list_box.get_focus_child ();
+             switch (Gdk.keyval_name (keyval)) {
+                 case "Return" :
++                case "o" :
+                     if (group != null) {
+                         var noti = group.get_latest_notification ();
+                         if (group.state == NotificationGroupState.SINLGE && noti != null) {
+@@ -307,6 +317,8 @@
+                     break;
+                 case "Delete" :
+                 case "BackSpace" :
++                case "x" :
++                case "d" :
+                     if (group != null && n_groups > 0) {
+                         unowned Notification ?noti = group.get_latest_notification ();
+                         if (group.state == NotificationGroupState.SINLGE && noti != null) {
+@@ -328,15 +340,19 @@
+                     }
+                     break;
+                 case "Down" :
++                case "j" :
+                     navigate_down (false, group);
+                     break;
+                 case "Up" :
++                case "k" :
+                     navigate_up (false, group);
+                     break;
+                 case "Home" :
++                case "g" :
+                     navigate_to_first_notification ();
+                     break;
+                 case "End":
++                case "G":
+                     navigate_to_last_notification ();
+                     break;
+                 default:

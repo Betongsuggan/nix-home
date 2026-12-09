@@ -237,6 +237,11 @@ in
       default = 2;
       description = "Fullscreen CM passthrough (0=off, 1=always, 2=HDR-only)";
     };
+    touchscreen.enable = mkEnableOption ''
+      touchscreen gestures (the hyprgrass plugin): a swipe in from the right
+      edge opens the notification panel (swaync), three fingers swipe
+      between workspaces
+    '';
     windowRules = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -476,6 +481,15 @@ in
       # the config is generated.
       configType = "hyprlang";
       systemd.variables = [ "--all" ];
+      # Touchscreen gestures. The release's hyprgrass (2025-10) no longer
+      # builds against Hyprland 0.55; unstable's source (2026-06-10, still
+      # with the hyprlang keywords) does, built here against this Hyprland
+      # as a plugin must be. Loaded at login (exec-once hyprctl plugin load)
+      plugins = optional config.my.window-manager.hyprland.touchscreen.enable (
+        pkgs.hyprlandPlugins.hyprgrass.overrideAttrs (_: {
+          inherit (pkgs.unstable.hyprlandPlugins.hyprgrass) src version;
+        })
+      );
       settings = {
         monitor = monitorRules;
 
@@ -722,6 +736,19 @@ in
               "input-remapper-keyboard"
               "input-remapper-keyboard-+-mouse"
             ];
+      }
+      // optionalAttrs config.my.window-manager.hyprland.touchscreen.enable {
+        # hyprgrass (legacy hyprlang keys). Three fingers swipe between
+        # workspaces (its default); the right edge is the notification panel
+        plugin.touch_gestures = {
+          sensitivity = 4.0;
+          edge_margin = 20;
+          long_press_delay = 400;
+          workspace_swipe_fingers = 3;
+        };
+        "hyprgrass-bind" = optional (
+          config.my.notifications.enable && config.my.notifications.backend == "swaync"
+        ) ", edge:r:l, exec, ${getExe' config.my.notifications.swaync.panel "swaync-panel"} open";
       };
     };
   };
