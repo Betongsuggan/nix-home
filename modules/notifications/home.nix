@@ -173,9 +173,12 @@ let
     let
       # Symbolic icons are recoloured with the OSD's text colour; the volume
       # icon follows the level (low/medium/high) at run time
+      # (names from breeze-dark, the OSD's icon theme, see services.swayosd)
       iconName =
         if icon == "audio-volume-high" && progress != null then
           ''"$(v=${toString progress}; if [ "$v" -ge 67 ]; then echo high; elif [ "$v" -ge 34 ]; then echo medium; else echo low; fi | sed 's/^/audio-volume-/; s/$/-symbolic/')"''
+        else if icon == "display-brightness" && progress != null then
+          ''"$(if [ ${toString progress} -ge 50 ]; then echo brightness-high-symbolic; else echo brightness-low-symbolic; fi)"''
         else
           "${icon}-symbolic";
       iconFlag = optionalString (icon != null) "--custom-icon ${iconName}";
@@ -313,11 +316,26 @@ in
     my.notifications.panel = panelCmd.${cfg.backend};
     my.notifications.dnd = dndCmd.${cfg.backend};
 
-    # Add papirus icons for better notification visuals
-    home.packages = [ pkgs.papirus-icon-theme ];
+    # Add papirus icons for better notification visuals; breeze for the OSD
+    home.packages = [
+      pkgs.papirus-icon-theme
+    ]
+    ++ optional cfg.osd.enable pkgs.kdePackages.breeze-icons;
 
     # Centred popup with icon and bar; no history, so key presses don't
     # pile up among the notifications
+    # The OSD alone looks icons up in breeze-dark: Papirus' volume
+    # "-symbolic" names are links to its tray icons, which GTK4 can't load as
+    # symbolics (the OSD showed the missing-image icon), and it has no muted
+    # one. GTK reads the icon theme from settings.ini (there is no settings
+    # portal), so swayosd gets a config home of its own with just that
+    systemd.user.services.swayosd.Service.Environment = mkIf cfg.osd.enable [
+      "XDG_CONFIG_HOME=${pkgs.writeTextDir "gtk-4.0/settings.ini" ''
+        [Settings]
+        gtk-icon-theme-name=breeze-dark
+      ''}"
+    ];
+
     services.swayosd = mkIf cfg.osd.enable {
       enable = true;
       topMargin = 0.8;
