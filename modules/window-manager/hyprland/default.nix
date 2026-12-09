@@ -742,7 +742,9 @@ in
         # workspaces (its default); the right edge is the notification panel
         plugin.touch_gestures = {
           sensitivity = 4.0;
-          edge_margin = 20;
+          # Scaled px (bits: 1440 wide, ~5 px/mm): a swipe that starts on the
+          # bezel registers its first point several mm in, 20 missed them
+          edge_margin = 50;
           long_press_delay = 400;
           workspace_swipe_fingers = 3;
         };
