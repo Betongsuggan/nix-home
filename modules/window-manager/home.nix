@@ -461,6 +461,10 @@ in
       "Mod+Space".spawn = [ "system-notifier" ];
       "Mod+W".spawn = [ "workspace-notifier" ];
       "Mod+T".spawn = [ "time-notifier" ];
+      # Missed notifications (swaync: the panel) and do-not-disturb
+      "Mod+Shift+N".spawn =
+        if config.my.notifications.enable then config.my.notifications.panel else null;
+      "Mod+Ctrl+N".spawn = if config.my.notifications.enable then config.my.notifications.dnd else null;
 
       ## Power
       "Mod+Escape".spawn = [

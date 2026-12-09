@@ -146,6 +146,40 @@ let
     in
     "${pkgs.libnotify}/bin/notify-send ${urgencyFlag} ${iconFlag} ${appNameFlag} ${timeoutFlag} ${hintFlags} ${progressFlag} ${summaryArg} ${bodyArg}";
 
+  # swaync replaces a notification carrying the same synchronous hint
+  buildSwayncCmd =
+    args:
+    buildNotifySendCmd (
+      args
+      // {
+        hints =
+          (args.hints or { })
+          // optionalAttrs (args.replaceTag or null != null) {
+            "string:x-canonical-private-synchronous" = args.replaceTag;
+          };
+      }
+    );
+
+  # Transient OSD for the categories in osd.categories: the icon, the
+  # progress bar (0-100 here, 0.0-1.0 for swayosd) and the summary as its
+  # text, or the summary alone when there is no progress (e.g. "Muted")
+  buildSwayosdCmd =
+    {
+      icon ? null,
+      summary,
+      progress ? null,
+      ...
+    }:
+    let
+      iconFlag = optionalString (icon != null) "--custom-icon ${icon}";
+      valueFlags =
+        if progress != null then
+          ''--custom-progress "$(${pkgs.gawk}/bin/awk -v p="${toString progress}" 'BEGIN { print p / 100 }')" --custom-progress-text "${summary}"''
+        else
+          ''--custom-message "${summary}"'';
+    in
+    "${config.services.swayosd.package}/bin/swayosd-client ${iconFlag} ${valueFlags}";
+
   # Main notification function - delegates to backend after merging in the
   # category preset (explicit args win over the preset)
   notifyCmd =
@@ -154,18 +188,54 @@ let
       preset = if args ? category then categories.${args.category} else { };
       merged = preset // removeAttrs args [ "category" ];
     in
-    {
-      dunst = buildDunstifyCmd;
-      mako = buildNotifySendCmd;
-    }
-    .${cfg.backend}
-      merged;
+    if cfg.osd.enable && elem (args.category or null) cfg.osd.categories then
+      buildSwayosdCmd merged
+    else
+      {
+        dunst = buildDunstifyCmd;
+        mako = buildNotifySendCmd;
+        swaync = buildSwayncCmd;
+      }
+      .${cfg.backend}
+        merged;
+
+  # Per backend: bring back what was missed (null when the backend has no
+  # such thing), and toggle do-not-disturb
+  panelCmd = {
+    dunst = [
+      "${pkgs.dunst}/bin/dunstctl"
+      "history-pop"
+    ];
+    mako = [
+      "${pkgs.mako}/bin/makoctl"
+      "restore"
+    ];
+    swaync = [
+      "${config.services.swaync.package}/bin/swaync-client"
+      "--toggle-panel"
+      "--skip-wait"
+    ];
+  };
+  dndCmd = {
+    dunst = [
+      "${pkgs.dunst}/bin/dunstctl"
+      "set-paused"
+      "toggle"
+    ];
+    mako = null;
+    swaync = [
+      "${config.services.swaync.package}/bin/swaync-client"
+      "--toggle-dnd"
+      "--skip-wait"
+    ];
+  };
 
 in
 {
   imports = [
     ./dunst
     ./mako
+    ./swaync
   ];
 
   options.my.notifications = {
@@ -175,9 +245,34 @@ in
       type = types.enum [
         "dunst"
         "mako"
+        "swaync"
       ];
       default = "dunst";
       description = "Which notification daemon to use";
+    };
+
+    osd = {
+      enable = mkEnableOption "swayosd for transient feedback (volume, brightness) instead of notifications";
+      categories = mkOption {
+        type = types.listOf (types.enum (attrNames categories));
+        default = [
+          "volume"
+          "brightness"
+        ];
+        description = "Categories shown as an OSD popup instead of a notification";
+      };
+    };
+
+    panel = mkOption {
+      type = types.nullOr (types.listOf types.str);
+      readOnly = true;
+      description = "argv that shows missed notifications (swaync: toggle the panel; dunst: history-pop; mako: restore)";
+    };
+
+    dnd = mkOption {
+      type = types.nullOr (types.listOf types.str);
+      readOnly = true;
+      description = "argv that toggles do-not-disturb; null when the backend has none";
     };
 
     # Expose the notification function for other modules to use
@@ -211,8 +306,57 @@ in
   config = mkIf cfg.enable {
     # Set the notification function
     my.notifications.send = notifyCmd;
+    my.notifications.panel = panelCmd.${cfg.backend};
+    my.notifications.dnd = dndCmd.${cfg.backend};
 
     # Add papirus icons for better notification visuals
     home.packages = [ pkgs.papirus-icon-theme ];
+
+    # Centred popup with icon and bar; no history, so key presses don't
+    # pile up among the notifications
+    services.swayosd = mkIf cfg.osd.enable {
+      enable = true;
+      topMargin = 0.8;
+      stylePath =
+        let
+          c = config.my.theming.colors;
+        in
+        pkgs.writeText "swayosd.css" ''
+          window#osd {
+            border-radius: ${toString (config.my.theming.cornerRadius * 3)}px;
+            border: 2px solid alpha(${c.primary.foreground}, 0.4);
+            background: alpha(${c.primary.background}, 0.8);
+          }
+          window#osd #container {
+            margin: 16px;
+          }
+          window#osd image,
+          window#osd label {
+            color: ${c.primary.foreground};
+          }
+          window#osd progressbar:disabled,
+          window#osd image:disabled {
+            opacity: 0.5;
+          }
+          window#osd progressbar {
+            min-height: 6px;
+            border-radius: 999px;
+            background: transparent;
+            border: none;
+          }
+          window#osd trough {
+            min-height: inherit;
+            border-radius: inherit;
+            border: none;
+            background: alpha(${c.primary.foreground}, 0.2);
+          }
+          window#osd progress {
+            min-height: inherit;
+            border-radius: inherit;
+            border: none;
+            background: ${c.normal.blue};
+          }
+        '';
+    };
   };
 }

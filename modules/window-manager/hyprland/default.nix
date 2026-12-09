@@ -544,16 +544,58 @@ in
         };
 
         animations = {
+          bezier = [
+            "smooth, 0.25, 1, 0.5, 1"
+            # A slight overshoot, so opening windows settle instead of stop
+            "settle, 0.05, 0.9, 0.1, 1.05"
+          ];
           animation = [
             # Workspaces slide vertically like niri's stacked-workspace visual
             # (also flips the workspace swipe gesture to vertical).
             "workspaces, 1, 6, default, slidevert"
+            "windowsIn, 1, 5, settle, popin 85%"
+            "windowsOut, 1, 4, smooth, popin 85%"
+            "windowsMove, 1, 5, smooth"
+            "fade, 1, 4, smooth"
+            # Launcher, notifications and OSD
+            "layersIn, 1, 4, settle, popin 90%"
+            "layersOut, 1, 3, smooth, fade"
           ];
         };
 
+        # Blur and shadow are switched off on battery (onBattery above)
         decoration = {
           rounding = config.my.theming.cornerRadius;
+          shadow = {
+            enabled = true;
+            range = 20;
+            render_power = 3;
+            color = "rgba(00000066)";
+          };
+          blur = {
+            enabled = true;
+            size = 6;
+            passes = 3;
+            noise = 0.02;
+            vibrancy = 0.17;
+            popups = true;
+          };
         };
+
+        # Frosted glass behind the translucent layer surfaces; ignore_alpha
+        # keeps the blur to the drawn parts, not the transparent margins
+        layerrule =
+          concatMap
+            (ns: [
+              "blur on, match:namespace ^(${ns})$"
+              "ignore_alpha 0.3, match:namespace ^(${ns})$"
+            ])
+            [
+              "swaync-control-center"
+              "swaync-notification-window"
+              "swayosd"
+              "vicinae"
+            ];
 
         bind = keybindsWhere (e: !(e.repeat or false) && !(e.bypassInhibit or false));
         binds = {

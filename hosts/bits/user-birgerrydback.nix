@@ -40,7 +40,11 @@
   # this file before the Framework move)
   my.file-manager.networkShares.enable = true;
 
-  my.notifications.enable = true;
+  my.notifications = {
+    enable = true;
+    backend = "swaync";
+    osd.enable = true;
+  };
   my.network-monitor.enable = true;
 
   my.controls = {
