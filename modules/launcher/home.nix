@@ -141,7 +141,7 @@ in
         else
           null;
       keybinds.enable = false;
-      terminal = "${config.my.terminal.command} -e";
+      terminal = config.my.terminal.execCommand;
     };
 
     # Theme vicinae from the base16 scheme (stylix.autoEnable is off

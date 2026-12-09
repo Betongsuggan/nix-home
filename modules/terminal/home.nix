@@ -9,24 +9,35 @@ with lib;
 let
   cfg = config.my.terminal;
 
-  # How to launch each backend, plain and in a given working directory
+  # How to launch each backend: plain, in a given working directory, and
+  # running a program (the prefix a command is appended to)
   backends = {
     alacritty = {
       command = "${pkgs.alacritty}/bin/alacritty";
       withCwd = cwd: "${pkgs.alacritty}/bin/alacritty --working-directory \"${cwd}\"";
+      exec = "${pkgs.alacritty}/bin/alacritty -e";
     };
     urxvt = {
       command = "${pkgs.rxvt-unicode}/bin/urxvt";
       withCwd = cwd: "${pkgs.rxvt-unicode}/bin/urxvt -cd \"${cwd}\"";
+      exec = "${pkgs.rxvt-unicode}/bin/urxvt -e";
     };
     ghostty = {
       command = "${pkgs.ghostty}/bin/ghostty";
       withCwd = cwd: "${pkgs.ghostty}/bin/ghostty --working-directory=\"${cwd}\"";
+      exec = "${pkgs.ghostty}/bin/ghostty -e";
     };
     # A client of the session's foot server (socket-activated)
     foot = {
       command = "${config.programs.foot.package}/bin/footclient";
       withCwd = cwd: "${config.programs.foot.package}/bin/footclient --working-directory=\"${cwd}\"";
+      exec = "${config.programs.foot.package}/bin/footclient";
+    };
+    # The program goes straight after the options; kitty has no -e
+    kitty = {
+      command = "${config.programs.kitty.package}/bin/kitty";
+      withCwd = cwd: "${config.programs.kitty.package}/bin/kitty --directory \"${cwd}\"";
+      exec = "${config.programs.kitty.package}/bin/kitty";
     };
   };
   selected = backends.${cfg.backend};
@@ -40,6 +51,7 @@ in
     ./urxvt
     ./ghostty
     ./foot
+    ./kitty
   ];
 
   options.my.terminal = {
@@ -67,6 +79,13 @@ in
         Function to launch terminal in a specific directory.
         Usage: config.my.terminal.commandWithCwd { cwd = "/path/to/dir"; }
       '';
+    };
+
+    execCommand = mkOption {
+      type = types.str;
+      internal = true;
+      readOnly = true;
+      description = "Prefix that runs a program in the terminal: append the program and its arguments (`-e` where the terminal needs it)";
     };
 
     font = {
@@ -167,11 +186,26 @@ in
         default = { };
       };
     };
+
+    kitty = {
+      enable = mkOption {
+        description = "Enable kitty terminal";
+        type = types.bool;
+        default = cfg.enable && cfg.backend == "kitty";
+      };
+
+      extraSettings = mkOption {
+        description = "Extra kitty.conf settings (merged into `programs.kitty.settings`)";
+        type = types.attrs;
+        default = { };
+      };
+    };
   };
 
   config = mkIf cfg.enable {
     # Set the internal API options
     my.terminal.command = terminalCommand;
     my.terminal.commandWithCwd = terminalCommandWithCwd;
+    my.terminal.execCommand = selected.exec;
   };
 }

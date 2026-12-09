@@ -1,6 +1,6 @@
 # Terminal
 
-Configures a terminal emulator with support for Alacritty, urxvt, Ghostty and foot backends. Provides shared font, color, and opacity settings, and exposes an internal API (`my.terminal.command`, `my.terminal.commandWithCwd`) for other modules to launch the configured terminal.
+Configures a terminal emulator with support for Alacritty, urxvt, Ghostty, foot and kitty backends. Provides shared font, color, and opacity settings, and exposes an internal API (`my.terminal.command`, `my.terminal.commandWithCwd`) for other modules to launch the configured terminal.
 
 ## Usage
 
@@ -19,7 +19,7 @@ my.terminal = {
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | enable | bool | false | Enable terminal configuration |
-| backend | enum ["alacritty" "urxvt" "ghostty" "foot"] | "alacritty" | Terminal emulator backend to use |
+| backend | enum ["alacritty" "urxvt" "ghostty" "foot" "kitty"] | "alacritty" | Terminal emulator backend to use |
 | font.family | nullOr str | null | Terminal font family (inherits from theme if null) |
 | font.size | int | 12 | Terminal font size |
 | colors.useTheme | bool | true | Use theme colors for terminal |
@@ -34,10 +34,12 @@ my.terminal = {
 | ghostty.keybindings | listOf str | [] | Ghostty keybindings (list of "key=action" strings) |
 | foot.enable | bool | (true if backend == "foot") | Enable foot |
 | foot.extraSettings | attrs | {} | Extra foot.ini settings (merged into `programs.foot.settings`) |
+| kitty.enable | bool | (true if backend == "kitty") | Enable kitty |
+| kitty.extraSettings | attrs | {} | Extra kitty.conf settings (merged into `programs.kitty.settings`) |
 
 ## Clipboard
 
-There is one clipboard, shared by every program on the desktop, and every backend here is set so that *highlighting text copies it* (`selection.save_to_clipboard` in Alacritty, `copy-on-select = clipboard` in Ghostty, `selection-target = both` in foot). Four ways in, three ways out:
+There is one clipboard, shared by every program on the desktop, and every backend here is set so that *highlighting text copies it* (`selection.save_to_clipboard` in Alacritty, `copy-on-select = clipboard` in Ghostty, `selection-target = both` in foot, `copy_on_select clipboard` in kitty). Four ways in, three ways out:
 
 | Where | Copy | Paste |
 |---|---|---|
@@ -57,7 +59,7 @@ Beyond this host: Mod+Shift+S sends the clipboard to another tailnet device (`mo
 ## Notes
 
 - Setting `backend` automatically enables the corresponding terminal sub-module.
-- The `my.terminal.command` and `my.terminal.commandWithCwd` options are internal read-only values used by other modules (e.g., window-manager) to launch the configured terminal.
+- The `my.terminal.command`, `my.terminal.commandWithCwd` and `my.terminal.execCommand` options are internal read-only values used by other modules to launch the configured terminal: plain (window-manager), in a directory (file manager), and running a program (`execCommand`, the prefix a program is appended to: `-e` for Alacritty, urxvt and Ghostty, nothing for foot and kitty, which take the program after their options; the launcher's audio mixer and fleet SSH action use it).
 - **Alacritty is themed by stylix**: `colors.useTheme` toggles the stylix alacritty target (colors, font, opacity as a whole); `font.size` is wired to `stylix.fonts.sizes.terminal` and `opacity` to `stylix.opacity.terminal`. `alacritty.extraSettings` merges via the module system — use `lib.mkForce` to override a stylix-set leaf (e.g. `font.normal.style`, which stylix sets to "Regular").
 - Ghostty and urxvt keep manual theming from `config.my.theming.*` (no stylix target enabled).
 - Ghostty is configured through `programs.ghostty`; like alacritty, its colors, font and opacity come from stylix (`stylix.targets.ghostty`, on with `colors.useTheme`). Emoji codepoints are routed to Noto Color Emoji because Ghostty ignores fontconfig fallback.
@@ -72,3 +74,13 @@ Beyond this host: Mod+Shift+S sends the clipboard to another tailnet device (`mo
   | Ctrl+Shift+O | URL hints: type the label shown next to a link to open it |
 
   The pager is `foot-scrollback`, a footclient window with app id `foot-scrollback`.
+- **kitty** (`programs.kitty`, themed by `stylix.targets.kitty`) is bits' terminal. Keyboard selection happens in place, through [kitty-scrollback.nvim](https://github.com/mikesmithgh/kitty-scrollback.nvim) (nixpkgs' `vimPlugins.kitty-scrollback-nvim`, run as a kitten; it adds itself to Neovim's runtimepath, so the editor config needs nothing):
+
+  | Keys | What happens |
+  |---|---|
+  | Ctrl+Shift+Space (also Ctrl+Shift+H) | the scrollback opens in Neovim as an overlay on the same window, colours kept, cursor where it was: move with any motion, `/` to search, `v`/`V`/Ctrl+V to select, `y` to copy to the clipboard, `q` or Esc to go back to the shell |
+  | Ctrl+Shift+G | the same with only the last command's output (prompt marks: nushell emits OSC 133 itself, bash gets kitty's integration from Home Manager) |
+  | Ctrl+Shift+right click | the output of the command clicked |
+  | Ctrl+Shift+O | URL hints (same chord as foot) |
+
+  It needs kitty's remote control: `allow_remote_control socket-only` with `listen_on unix:${XDG_RUNTIME_DIR}/kitty` (kitty appends `-<pid>`), so only processes of this user can reach it and escape sequences printed by programs can't. Images (yazi previews) use the kitty graphics protocol. Tested 2026-12-10: the overlay opens in the same window, no new window.

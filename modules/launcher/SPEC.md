@@ -22,7 +22,7 @@ Everything else is the flake's: `programs.launcher.vicinae.{settings,upstreamExt
 
 ## Notes
 
-- The wrapper sets `programs.launcher.windowManager` from `my.window-manager.backend` (hyprland, niri, sway; null for i3) so the monitor menu knows the compositor, turns the flake's keybinds off, and passes `my.terminal.command` as the terminal (for audiomenu's mixer and the fleet SSH action).
+- The wrapper sets `programs.launcher.windowManager` from `my.window-manager.backend` (hyprland, niri, sway; null for i3) so the monitor menu knows the compositor, turns the flake's keybinds off, and passes `my.terminal.execCommand` as the terminal (for audiomenu's mixer and the fleet SSH action).
 - vicinae is themed by stylix (`stylix.targets.vicinae`, switched on here since `stylix.autoEnable` is off fleet-wide): a "stylix" theme from the base16 palette, selected in `programs.vicinae.settings`.
 - Consumers of the API: `modules/window-manager` (the menu binds, `show` for sway's `menu`), `modules/taildrop`, `modules/controls/power` and `modules/notifications/dunst` (all `dmenu`).
 - The audio menus (`audiomenu sink`/`source`) list the devices followed by the applications playing (or recording) with their volume. Picking a device makes it the default; picking an application opens its own menu (volume steps and presets, mute, move to another device) that returns after each change. The last entry, "Open mixer…", runs wiremix in `my.terminal`. WirePlumber's restore-stream remembers volume, mute and target per `application.name`.
