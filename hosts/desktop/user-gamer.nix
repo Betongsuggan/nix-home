@@ -14,6 +14,8 @@
       fontSize = 22;
     };
     vkbasalt.enable = true;
+    # Frame generation for the games listed in lsfg.profiles (none yet)
+    lsfg.enable = true;
     protonGE.enable = true;
     tools.enable = true;
     emulators = {

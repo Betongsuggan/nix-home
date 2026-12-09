@@ -34,6 +34,8 @@
     protonGE.enable = true;
     tools.enable = false;
     mangohud.sessionWide = false;
+    # Frame generation for the games listed in lsfg.profiles (none yet)
+    lsfg.enable = true;
   };
   # Battle.net, the Moonlight client and 3D printing/CAD stay off on this
   # machine for now; each is one block to bring back (see git history of

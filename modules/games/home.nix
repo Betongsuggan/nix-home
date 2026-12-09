@@ -63,6 +63,7 @@ in
   imports = [
     ./options.nix
     ./mangohud.nix
+    ./lsfg.nix
     ./emulation.nix
     ./wine-apps.nix
   ];

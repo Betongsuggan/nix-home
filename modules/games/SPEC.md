@@ -1,6 +1,6 @@
 # Games
 
-Provides a full Linux gaming setup including Steam, Lutris, MangoHud performance overlay, vkBasalt post-processing, Proton-GE compatibility, emulators (RetroArch + standalone), per-ROM Steam tiles written directly into `shortcuts.vdf` (`emulators.steamShortcuts`), Steam library integration for store launchers (BoilR), and various gaming utilities.
+Provides a full Linux gaming setup including Steam, Lutris, MangoHud performance overlay, vkBasalt post-processing, lsfg-vk frame generation, Proton-GE compatibility, emulators (RetroArch + standalone), per-ROM Steam tiles written directly into `shortcuts.vdf` (`emulators.steamShortcuts`), Steam library integration for store launchers (BoilR), and various gaming utilities.
 
 The module has two halves: `home.nix`/`options.nix`/`emulation.nix`/`mangohud.nix` per user, and `nixos.nix`, which a host gets automatically as soon as any of its Home Manager users sets `my.games.enable`. The NixOS half owns Steam itself:
 
@@ -68,6 +68,10 @@ my.games = {
 | mangohud.position | enum | "top-left" | MangoHud overlay position. One of: "top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center" |
 | mangohud.fontSize | int | 24 | MangoHud font size |
 | vkbasalt.enable | bool | false | Enable vkBasalt post-processing |
+| lsfg.enable | bool | false | lsfg-vk: Lossless Scaling frame generation as an implicit Vulkan layer (see "Frame generation") |
+| lsfg.package | package | `pkgs.unstable.lsfg-vk` | The layer (2.x, config version 2) |
+| lsfg.dll | null or str | null | Path to `Lossless.dll`; null searches the Steam libraries |
+| lsfg.profiles.<name>.{activeIn,multiplier,flowScale,performanceMode} | | multiplier 2, flowScale 1.0, performanceMode false | Games (executable names or Steam App IDs) that get frame generation, and how much |
 | protonGE.enable | bool | false | Offer Proton-GE in Steam's compatibility-tool list (through `programs.steam.extraCompatPackages`, NixOS half) |
 | protonGE.packages | listOf package | `[ pkgs.unstable.proton-ge-bin ]` | Proton-GE builds to offer; each must expose a `steamcompattool` output. The default is nixos-unstable's (26.05 stays on GE-Proton11-1); it keeps the Steam name "GE-Proton", so per-game choices roll forward with `nix flake update nixpkgs-unstable`. Give parallel builds distinct `steamDisplayName`s via `overrideAttrs` |
 | tools.enable | bool | true | Install gaming tools (goverlay, protonup-qt, winetricks, bottles, heroic); also turns on `programs.steam.protontricks` |
@@ -106,6 +110,23 @@ my.games = {
 | wineApps.\<name\>.umuId | str | `"umu-default"` | `UMU_ID`: which protonfixes apply |
 | wineApps.\<name\>.env | attrsOf str | {} | Extra environment, e.g. `DRI_PRIME` on hybrid graphics |
 | wineApps.\<name\>.proton | package | first `protonGE.packages`' `steamcompattool` | Proton build the app runs with |
+
+## Frame generation (`lsfg`)
+
+[lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) runs Lossless Scaling's frame generation (LSFG) on Linux: a Vulkan layer that inserts generated frames between the ones the game renders, so a game held at 40 fps is shown at 80 (multiplier 2) or 120 (3). The cost is some input latency (a frame or so) and artifacts at moving edges; it helps most where the GPU can't reach the display's refresh rate, e.g. bits' integrated Arc. Works with Vulkan, DXVK/VKD3D (Proton) and OpenGL-through-Zink games.
+
+1. Buy and install **Lossless Scaling** (App ID 993090) in Steam; it does not have to run, the layer only reads `Lossless.dll` from its folder. Force "Proton" as its compatibility tool if Steam refuses to download a Windows-only app.
+2. Add a profile per game:
+   ```nix
+   my.games.lsfg = {
+     enable = true;
+     profiles.elden-ring = { activeIn = [ "1245620" ]; multiplier = 2; performanceMode = true; };
+   };
+   ```
+   `activeIn` takes the Steam App ID (the number in the store URL) or the executable's name (`vkcube`, `eldenring.exe`).
+3. Check: `lsfg-vk-cli healthcheck` lists the layer and the DLL; `lsfg-vk-cli validate -p` shows the parsed config.
+
+Notes: the config is `~/.config/lsfg-vk/conf.toml`, written by Home Manager (with no profiles, one that matches nothing, since the layer refuses a file without any). `DISABLE_LSFGVK=1 %command%` in a game's launch options skips the layer for one run. Lower `flowScale` (0.5-0.75) and `performanceMode` are cheaper on weak GPUs. The layer is installed per user like MangoHud, so Steam's runtime finds it through the user profile's `share/vulkan`.
 
 ## RetroArch Core-to-System Mapping
 

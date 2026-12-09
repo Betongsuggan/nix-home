@@ -14,7 +14,7 @@ Personal gaming and development desktop with AMD Ryzen CPU and RDNA4 GPU. Runs t
 - Logitech G13 gaming keypad, remapped by input-remapper's shared preset (`my.input-remapper.g13.enable`; mappings in `modules/input-remapper/g13.nix`, described in its SPEC), applied on connect
 - PS5 DualSense controller support with rumble and MangoHud toggle
 - GameMode with GPU optimizations and CPU renicing for gaming performance
-- MangoHud overlay with detailed mode and vkBasalt post-processing
+- MangoHud overlay with detailed mode and vkBasalt post-processing; lsfg-vk frame generation layer for the gamer (`my.games.lsfg`, no game profiles yet)
 - Steam from `programs.steam` (the games module's NixOS half, since gamer sets `my.games.enable`), with Proton-GE through `programs.steam.extraCompatPackages` and the SteamOS sysctls from nix-gaming's `platformOptimizations`
 - Proton-GE comes from `pkgs.unstable.proton-ge-bin` (the games module's default for `protonGE.packages`), not 26.05's GE-Proton11-1: Warcraft III: Reforged 3.0 needs the Wine 11.6 `CERT_CHAIN_ENGINE_CONFIG` backport first shipped in GE-Proton11-7 (proton-ge-custom PR #765; without it the login fails with a misleading "Please check your VPN"). It keeps the Steam name "GE-Proton", so per-game choices roll forward with `nix flake update nixpkgs-unstable`
 - Proton runs through XWayland: `PROTON_ENABLE_WAYLAND` is deliberately not set for gamer (Wine's Wayland driver renders CEF launchers like Battle.net as a white, flickering window); opt in per game with `PROTON_ENABLE_WAYLAND=1 %command%`. `PROTON_ENABLE_NVAPI` is unset too on this AMD host

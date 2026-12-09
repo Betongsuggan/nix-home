@@ -58,6 +58,64 @@ with lib;
       enable = mkEnableOption "vkBasalt post-processing";
     };
 
+    lsfg = {
+      enable = mkEnableOption "lsfg-vk, Lossless Scaling's frame generation as a Vulkan layer (needs the Windows app from Steam)";
+
+      package = mkOption {
+        type = types.package;
+        # 2.x (config version 2, Steam App ID matching) is only in unstable
+        default = pkgs.unstable.lsfg-vk;
+        defaultText = literalExpression "pkgs.unstable.lsfg-vk";
+        description = "The lsfg-vk layer.";
+      };
+
+      dll = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "/mnt/games/SteamLibrary/steamapps/common/Lossless Scaling/Lossless.dll";
+        description = "Path to Lossless.dll; null finds it in the Steam libraries under ~/.local/share/Steam.";
+      };
+
+      profiles = mkOption {
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              activeIn = mkOption {
+                type = types.listOf types.str;
+                example = [
+                  "eldenring.exe"
+                  "1245620"
+                ];
+                description = "Executable names or Steam App IDs the profile applies to.";
+              };
+              multiplier = mkOption {
+                type = types.ints.between 2 20;
+                default = 2;
+                description = "Frames shown per rendered frame (2 doubles 40 fps to 80).";
+              };
+              flowScale = mkOption {
+                type = types.numbers.between 0.25 1.0;
+                default = 1.0;
+                description = "Resolution of the motion estimate; lower is cheaper and blurrier (0.25-1.0).";
+              };
+              performanceMode = mkOption {
+                type = types.bool;
+                default = false;
+                description = "Lighter model: less GPU time, more artifacts. Worth it on integrated graphics.";
+              };
+            };
+          }
+        );
+        default = { };
+        example = literalExpression ''
+          {
+            elden-ring = { activeIn = [ "1245620" ]; multiplier = 2; performanceMode = true; };
+          }
+        '';
+        description = "Games with frame generation, by profile name; everything else runs untouched.";
+      };
+    };
+
     protonGE = {
       enable = mkEnableOption "Proton-GE in Steam's compatibility tools (through programs.steam, see nixos.nix)";
       packages = mkOption {
