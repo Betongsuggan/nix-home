@@ -48,6 +48,8 @@
     osd.enable = true;
   };
   my.network-monitor.enable = true;
+  # Mod+Shift+R records a voice note into Nextcloud Notes and the Deck Inbox
+  my.voice-notes.enable = true;
   my.terminal.backend = "foot";
   my.shell.backend = "nushell";
 

@@ -465,6 +465,9 @@ in
       "Mod+Shift+N".spawn =
         if config.my.notifications.enable then config.my.notifications.panel else null;
       "Mod+Ctrl+N".spawn = if config.my.notifications.enable then config.my.notifications.dnd else null;
+      # Start/stop a voice note (modules/voice-notes), for the users that have it
+      "Mod+Shift+R".spawn =
+        if config.my.voice-notes.enable then [ (getExe config.my.voice-notes.package) ] else null;
 
       ## Power
       "Mod+Escape".spawn = [

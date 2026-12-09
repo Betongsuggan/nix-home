@@ -75,6 +75,7 @@ One keymap, `my.window-manager.keybinds` (internal, defined in `home.nix`), rend
 Screenshots are saved to `~/Pictures/Screenshots` (`my.window-manager.screenshotDir`, also niri's `screenshot-path`) and the same image is put on the clipboard as `image/png` (Hyprland/sway via `wl-copy`, niri through its own screenshot UI; i3 copies only). Recordings go to `~/Videos/Recordings`. Both folders are under the XDG folders and created on login.
 | Mod+B, Mod+Space, Mod+W, Mod+T | battery, system, workspace, clock notifiers |
 | Mod+Shift+N, Mod+Ctrl+N | missed notifications (swaync panel, dunst history), do-not-disturb (`my.notifications.panel`/`dnd`; skipped when null) |
+| Mod+Shift+R | start/stop a voice note (`modules/voice-notes`; users with `my.voice-notes`) |
 | Mod+S, Mod+N, Mod+P (+ XF86 media keys) | play/pause, next, previous |
 | Mod+O, D, E, C, U, Z, M, A, Shift+A | launcher: apps, web search, symbols, clipboard, wifi, bluetooth, monitors, audio out/in |
 | Mod+G | fleet dashboard (`modules/fleet-status`; users with `my.fleet-status.dashboard`) |
