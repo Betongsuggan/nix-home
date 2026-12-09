@@ -67,6 +67,16 @@ in
         # No cups-browsed daemon from boot; cupsd stays socket-activated
         my.printers.remoteDiscovery = mkDefault false;
 
+        # sched_ext: LAVD (latency-criticality aware, built for the Steam
+        # Deck) instead of EEVDF. --autopower follows the power profile:
+        # core compaction and E-cores on battery, spread out when plugged
+        # in. If the BPF scheduler exits, the kernel falls back to EEVDF
+        services.scx = {
+          enable = mkDefault true;
+          scheduler = mkDefault "scx_lavd";
+          extraArgs = mkDefault [ "--autopower" ];
+        };
+
         # Compressed swap in RAM first; a disk swap partition stays as the
         # lower-priority overflow (and keeps its encrypted-disk IO for real
         # memory pressure only)
@@ -217,6 +227,15 @@ in
         };
 
         powerManagement.cpuFreqGovernor = mkDefault "performance";
+
+        # sched_ext: LAVD in performance mode, favouring the game's
+        # latency-critical threads (render, audio, input) over background
+        # work such as shader compiles; EEVDF again if it exits
+        services.scx = {
+          enable = mkDefault true;
+          scheduler = mkDefault "scx_lavd";
+          extraArgs = mkDefault [ "--performance" ];
+        };
 
         # gamemode itself comes with the games module (NixOS half)
         programs.gamemode = {
