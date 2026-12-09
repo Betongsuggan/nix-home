@@ -49,6 +49,13 @@ with lib;
     programs.btop.enable = true;
     stylix.targets.btop.enable = true;
 
+    # nh wraps nixos-rebuild: build tree (nom) and a package diff of the
+    # new generation. GC stays with nix.gc (modules/common), so no nh clean.
+    programs.nh = {
+      enable = true;
+      osFlake = "${config.home.homeDirectory}/nix-home";
+    };
+
     # CLI tools wanted on every machine, headless ones included
     home.packages = with pkgs; [
       dconf
