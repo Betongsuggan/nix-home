@@ -14,8 +14,22 @@ let
   # the buffer kitty-scrollback.nvim is still filling: an error flashed
   # before every scrollback. The pager needs no prompt marks (kitty finds
   # the last command's output itself), so it runs without that handler
+  # The pager also runs the user's Neovim config, whose number, sign and fold
+  # columns made its window narrower than the kitty window: every full-width
+  # line of the captured screen wrapped onto a second, blank-looking row.
+  # Its terminal buffer gets the full width and no wrapping
   pagerInit = pkgs.writeText "kitty-scrollback-init.lua" ''
     vim.api.nvim_clear_autocmds({ group = "nvim.terminal", event = "TermRequest" })
+    vim.api.nvim_create_autocmd({ "TermOpen", "BufWinEnter" }, {
+      callback = function()
+        if vim.bo.buftype ~= "terminal" then
+          return
+        end
+        local wo = vim.wo
+        wo.number, wo.relativenumber, wo.wrap = false, false, false
+        wo.signcolumn, wo.foldcolumn, wo.statuscolumn = "no", "0", ""
+      end,
+    })
   '';
   # Everything after --nvim-args goes to Neovim; the kitten takes its own
   # --config from anywhere in the arguments, so the maps can still add one
