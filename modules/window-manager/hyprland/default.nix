@@ -526,7 +526,13 @@ in
               else
                 let
                   # Autostart applications on provided worspace
-                  workspacePrefix = if app.workspace != null then "[workspace ${toString app.workspace}] " else "";
+                  workspacePrefix =
+                    if app.hidden then
+                      "[workspace special:hidden silent] "
+                    else if app.workspace != null then
+                      "[workspace ${toString app.workspace}] "
+                    else
+                      "";
                 in
                 [ "${workspacePrefix}${app.command}" ]
             ) config.my.window-manager.autostartApps

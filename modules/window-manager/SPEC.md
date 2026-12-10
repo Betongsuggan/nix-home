@@ -36,6 +36,7 @@ my.window-manager = {
 | autostartApps | attrsOf submodule | {} | Applications to autostart with optional workspace assignment |
 | autostartApps.\<name\>.command | str | (required) | Command to execute |
 | autostartApps.\<name\>.workspace | nullOr int | null | Workspace number to launch the application in |
+| autostartApps.\<name\>.hidden | bool | false | Start out of sight: on Hyprland on the special workspace `hidden` (Mod+Ctrl+B shows it), overriding `workspace`; other backends start it normally |
 | monitors | attrsOf submodule | {} | Outputs by connector name: `enable`, `mode` ({ width, height, refresh }; null = the highest resolution at its highest refresh rate on Hyprland (`highres`), the preferred mode elsewhere), `position` ({ x, y }; null = auto), `scale`, `transform` (wl_output 0-7: rotate 0/90/180/270° counter-clockwise, 4-7 flipped), `mirror` (the output to show the same picture as; Hyprland and i3, asserted elsewhere), `vrr`, and the Hyprland-only `hdr`, `bitdepth`, `sdrBrightness`, `sdrSaturation`. Unlisted outputs get the same mode choice at scale 1. On Hyprland a key may also be `desc:<description>` (as `hyprctl monitors` prints it) to match a display on any port. Each backend renders this itself (Hyprland `monitor` rules, niri `outputs`, sway `output` lines, xrandr for i3). |
 | virtualMonitors | listOf str | [] | Virtual/headless monitor names to create at startup (e.g., for Sunshine streaming) |
 | workspaceBindings | listOf submodule | [] | Bind workspaces to specific monitors. Hyprland gives every output the next free workspace, so a `default` workspace per output (e.g. 1 on the main monitor, 11 on a TV) keeps extra outputs (a TV, a virtual monitor) from taking 2, 3, ... Binding a non-default workspace pins it: it is then always created on that monitor, even with another one focused |
@@ -75,6 +76,7 @@ One keymap, `my.window-manager.keybinds` (internal, defined in `home.nix`), rend
 Screenshots are saved to `~/Pictures/Screenshots` (`my.window-manager.screenshotDir`, also niri's `screenshot-path`) and the same image is put on the clipboard as `image/png` (Hyprland/sway via `wl-copy`, niri through its own screenshot UI; i3 copies only). Recordings go to `~/Videos/Recordings`. Both folders are under the XDG folders and created on login.
 | Mod+B, Mod+Space, Mod+W, Mod+T | battery, system, workspace, clock notifiers |
 | Mod+Shift+N, Mod+Ctrl+N | missed notifications (swaync panel, dunst history), do-not-disturb (`my.notifications.panel`/`dnd`; skipped when null) |
+| Hyprland only: Mod+Ctrl+B | show/hide the special workspace `hidden`, where `autostartApps.<name>.hidden` apps start (e.g. Bitwarden) |
 | Mod+Shift+R | start/stop a voice note (`modules/voice-notes`; users with `my.voice-notes`) |
 | Mod+S, Mod+N, Mod+P (+ XF86 media keys) | play/pause, next, previous |
 | Mod+O, D, E, C, U, Z, M, A, Shift+A | launcher: apps, web search, symbols, clipboard, wifi, bluetooth, monitors, audio out/in |

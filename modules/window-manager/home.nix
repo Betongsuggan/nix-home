@@ -113,6 +113,17 @@ in
                 default = null;
                 example = 1;
               };
+
+              hidden = mkOption {
+                type = types.bool;
+                default = false;
+                description = ''
+                  Start out of sight, for apps that only need to run (e.g. a
+                  password manager backing its browser extensions). Hyprland:
+                  on the special workspace "hidden", shown and hidden with
+                  Mod+Ctrl+B. Other backends start it normally.
+                '';
+              };
             };
           }
         )
@@ -455,6 +466,9 @@ in
         ];
         sway = "exec ${screenRecord}/bin/screen-record output";
       };
+
+      # Apps started with autostartApps.<name>.hidden
+      "Mod+Ctrl+B".hyprland = "togglespecialworkspace, hidden";
 
       ## Notifiers
       "Mod+B".spawn = [ "battery-notifier" ];

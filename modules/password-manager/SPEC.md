@@ -18,7 +18,7 @@ my.password-manager.enable = true;   # any other user
 
 ## Behaviour
 
-- Home Manager half: installs `bitwarden-desktop`.
+- Home Manager half: installs `bitwarden-desktop` and starts it with the session, hidden (`my.window-manager.autostartApps.bitwarden.hidden`; on Hyprland Mod+Ctrl+B shows it). The extensions' biometric unlock only works while the app runs, and with no tray, closing the window quits it. After each start it still needs the master password once before system unlock works (Bitwarden keeps that key in memory only). Use **Lock**, not Log out: logging out also drops the system-unlock setting.
 - NixOS half: when any user has it on, installs Bitwarden's polkit action `com.bitwarden.Bitwarden.unlock` system-wide (only the policy file, taken from the package). Polkit reads actions only from the system profile, so the app can't register it itself on NixOS.
 - NixOS half: also turns on gnome-keyring as the session's Secret Service (`services.gnome.gnome-keyring`). The app keeps the key for system unlock there and hides **Unlock with system authentication** (only PIN is offered) when no Secret Service answers on D-Bus. The `login` PAM service unlocks the keyring when the login password is typed; after a fingerprint login it stays locked until the first use asks for its password (a gcr prompt). gcr's SSH agent, which comes with it on NixOS, stays off: `modules/ssh` runs the ssh-agent.
 - The prompt comes from the session's polkit agent (`modules/window-manager`). The polkit-1 PAM service takes the fingerprint or the password (`modules/fingerprint`).

@@ -21,5 +21,12 @@ with lib;
 
   config = mkIf config.my.password-manager.enable {
     home.packages = [ pkgs.bitwarden-desktop ];
+
+    # The extensions' biometric unlock goes through the running app; started
+    # out of sight with the session (no tray to close it to)
+    my.window-manager.autostartApps.bitwarden = {
+      command = getExe pkgs.bitwarden-desktop;
+      hidden = true;
+    };
   };
 }
