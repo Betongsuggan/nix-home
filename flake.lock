@@ -808,11 +808,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1790377552,
-        "narHash": "sha256-I18udF5pI/XhWZCATFCijvraxIrxr4eqPngxZwjtSoM=",
+        "lastModified": 1796898638,
+        "narHash": "sha256-WbXw2UugOhFlSNP1Zcra7E2CDhG5SZruoK3ci/zIv5E=",
         "owner": "Betongsuggan",
         "repo": "nvim",
-        "rev": "979c2285ce05801ccc068b34fdfb20682d4ac527",
+        "rev": "7157e786dc1363524a9630b4361e9d730f9d4087",
         "type": "github"
       },
       "original": {
