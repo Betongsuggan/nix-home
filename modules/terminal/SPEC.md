@@ -83,4 +83,6 @@ Beyond this host: Mod+Shift+S sends the clipboard to another tailnet device (`mo
   | Ctrl+Shift+right click | the output of the command clicked |
   | Ctrl+Shift+O | URL hints (same chord as foot) |
 
+  The pager Neovim runs without Neovim 0.12's OSC 133 prompt-mark handler (`--nvim-args -S kitty-scrollback-init.lua` clears the `nvim.terminal` TermRequest autocmds): its extmark could land past the end of the buffer the plugin was still filling, and an error from `vim/_core/defaults:683` flashed before every scrollback. Prompt marks aren't needed there, kitty finds the last output itself.
+
   It needs kitty's remote control: `allow_remote_control socket-only` with `listen_on unix:${XDG_RUNTIME_DIR}/kitty` (kitty appends `-<pid>`), so only processes of this user can reach it and escape sequences printed by programs can't. Images (yazi previews) use the kitty graphics protocol. Tested 2026-12-10: the overlay opens in the same window, no new window.

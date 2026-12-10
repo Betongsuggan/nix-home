@@ -9,7 +9,17 @@ with lib;
 let
   cfg = config.my.terminal;
   ksb = pkgs.vimPlugins.kitty-scrollback-nvim;
-  kitten = "kitten ${ksb}/python/kitty_scrollback_nvim.py";
+  # Neovim 0.12 marks shell prompts from OSC 133 sequences in terminal
+  # buffers (runtime defaults.lua), and its extmark can land past the end of
+  # the buffer kitty-scrollback.nvim is still filling: an error flashed
+  # before every scrollback. The pager needs no prompt marks (kitty finds
+  # the last command's output itself), so it runs without that handler
+  pagerInit = pkgs.writeText "kitty-scrollback-init.lua" ''
+    vim.api.nvim_clear_autocmds({ group = "nvim.terminal", event = "TermRequest" })
+  '';
+  # Everything after --nvim-args goes to Neovim; the kitten takes its own
+  # --config from anywhere in the arguments, so the maps can still add one
+  kitten = "kitten ${ksb}/python/kitty_scrollback_nvim.py --nvim-args -S ${pagerInit}";
 in
 {
   config = mkIf cfg.kitty.enable {
