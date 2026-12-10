@@ -9,25 +9,69 @@ with lib;
 let
   cfg = config.my.terminal;
   ksb = pkgs.vimPlugins.kitty-scrollback-nvim;
-  # Neovim 0.12 marks shell prompts from OSC 133 sequences in terminal
-  # buffers (runtime defaults.lua), and its extmark can land past the end of
-  # the buffer kitty-scrollback.nvim is still filling: an error flashed
-  # before every scrollback. The pager needs no prompt marks (kitty finds
-  # the last command's output itself), so it runs without that handler
-  # The pager also runs the user's Neovim config, whose number, sign and fold
-  # columns made its window narrower than the kitty window: every full-width
-  # line of the captured screen wrapped onto a second, blank-looking row.
-  # Its terminal buffer gets the full width and no wrapping
+  c = config.lib.stylix.colors.withHashtag;
+  # Run by the pager Neovim (`-S`, before the plugin starts; it also loads the
+  # user's own Neovim config):
+  # - Neovim 0.12 marks shell prompts from OSC 133 sequences in terminal
+  #   buffers, and its extmark can land past the end of the buffer the plugin
+  #   is still filling: an error flashed before every scrollback. Prompt
+  #   marks aren't needed here (kitty finds the last output itself)
+  # - the user's config turns line numbers, sign column and wrapping back on
+  #   after the plugin has turned them off, so every full-width line of the
+  #   captured screen wrapped onto a blank-looking second row. The plugin's
+  #   global config (index 1) has an after_ready callback, which runs last
+  # - the mode is spelled out in a winbar (normal: what this is and how to
+  #   start selecting; visual: coloured, how to copy), and the selection is
+  #   drawn reversed instead of the plugin's faint "darken"
   pagerInit = pkgs.writeText "kitty-scrollback-init.lua" ''
     vim.api.nvim_clear_autocmds({ group = "nvim.terminal", event = "TermRequest" })
-    vim.api.nvim_create_autocmd({ "TermOpen", "BufWinEnter" }, {
+    vim.opt.runtimepath:append("${ksb}")
+
+    vim.api.nvim_set_hl(0, "KsbModeNormal", { fg = "${c.base05}", bg = "${c.base02}" })
+    vim.api.nvim_set_hl(0, "KsbModeVisual", { fg = "${c.base00}", bg = "${c.base0E}", bold = true })
+
+    local function is_pager()
+      return vim.bo.filetype == "kitty-scrollback"
+    end
+
+    local function full_width()
+      local wo = vim.wo
+      wo.number, wo.relativenumber, wo.wrap = false, false, false
+      wo.signcolumn, wo.foldcolumn, wo.statuscolumn = "no", "0", ""
+    end
+
+    local function winbar()
+      if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+        vim.wo.winbar = "%#KsbModeVisual#  VISUAL   y copy to clipboard   Esc cancel %="
+      else
+        vim.wo.winbar = "%#KsbModeNormal#  SCROLLBACK   v / V / Ctrl+V select   / search   q back to the shell %="
+      end
+    end
+
+    require("kitty-scrollback").setup({
+      {
+        visual_selection_highlight_mode = "reverse",
+        callbacks = {
+          after_ready = function()
+            full_width()
+            winbar()
+          end,
+        },
+      },
+    })
+
+    vim.api.nvim_create_autocmd("ModeChanged", {
       callback = function()
-        if vim.bo.buftype ~= "terminal" then
-          return
+        if is_pager() then
+          winbar()
         end
-        local wo = vim.wo
-        wo.number, wo.relativenumber, wo.wrap = false, false, false
-        wo.signcolumn, wo.foldcolumn, wo.statuscolumn = "no", "0", ""
+      end,
+    })
+    vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
+      callback = function()
+        if is_pager() then
+          full_width()
+        end
       end,
     })
   '';
