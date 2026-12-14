@@ -71,6 +71,9 @@ in
         };
         # The desktop's color scheme, as its Neovim colorscheme plugin
         theme.colorscheme = lib.mkIf config.my.theming.enable schemes.${config.my.theming.scheme}.editor;
+        # The terminal float runs the shell the terminals run, not $SHELL (the
+        # login bash); `shell` itself stays POSIX for :! and system()
+        plugins.snacks.settings.terminal.shell = lib.mkIf (config.my.shell.command != null) config.my.shell.command;
       })
     ];
   };
