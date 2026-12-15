@@ -454,4 +454,61 @@ rec {
       );
     in
     collectIds devices // collectIds hosts // hostUserIds;
+
+  # A command something else may ask for by name: an action of the AI box
+  # (my.ai.actions, modules/ai) or of the fleet (my.fleet-actions). Run
+  # without a shell, after `actionArgv` has checked the arguments
+  actionType = lib.types.submodule {
+    options = {
+      description = lib.mkOption {
+        type = lib.types.str;
+        description = "What the action does, for a model to match a request against and for the notification";
+      };
+      command = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        description = "The program and its arguments; `{name}` in an argument is replaced by that parameter's value. Run directly, without a shell";
+      };
+      parameters = lib.mkOption {
+        default = { };
+        description = "Values the caller has to supply, all required";
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              description = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "What the value means";
+              };
+              enum = lib.mkOption {
+                type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                default = null;
+                description = "The allowed values; null accepts any text";
+              };
+            };
+          }
+        );
+      };
+      confirm = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Ask before running";
+      };
+    };
+  };
+
+  # jq program: from `{ arguments }` on stdin and the action as `$spec`, the
+  # command with its parameters filled in, one base64 line per argument. It
+  # fails on an argument the action does not declare, on a missing one, and
+  # on a value outside a parameter's enum
+  actionArgv = ''
+    (.arguments // {}) as $given | $spec.parameters as $parameters
+    | if ([ $given | keys[] ] - [ $parameters | keys[] ] | length) > 0 then error("unknown argument") else . end
+    | if any($parameters | to_entries[];
+             $given[.key] as $value | ($value | type) != "string"
+             or (.value.enum != null and (.value.enum | index([ $value ])) == null))
+      then error("argument missing or not allowed") else . end
+    | $spec.command[]
+    | reduce ($parameters | keys[]) as $key (.; split("{" + $key + "}") | join($given[$key]))
+    | @base64
+  '';
 }

@@ -66,6 +66,8 @@ The actions are handed to the model as tools. When it calls one, `ai` runs it on
 
 Declared today: `lock_screen`, `stop_reading` (`ai quiet`), `explain_failures` (`ai why`) and `system_changes` (`ai changes`) (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
 
+Actions of **other hosts** are added automatically: whatever a host declares in `my.fleet-actions` (`modules/fleet-actions`) appears in this box as `<host>_<action>`, described as "On the host desktop: …", and runs `fleet <host> <action>` (which wakes the host first when it sleeps). They exist for a user who is one of the fleet's admin identities.
+
 ## The system explains itself (home backend)
 
 ```
@@ -118,7 +120,7 @@ rebuild [switch|boot|test]  # `ai run nh os switch`
 | home.visionModel | str | `home.model` | Model for `--image` |
 | home.sttModel / ttsModel / ttsVoice | str | as `my.ai-server.voice` | speaches models and voice |
 | claude.model | str | `haiku` | Claude model for the small jobs out of a work path |
-| actions.\<name\> | `{ description; command; parameters ? { }; confirm ? false; }` | `{ }` plus what modules declare | What the box may run, see Actions |
+| actions.\<name\> | `{ description; command; parameters ? { }; confirm ? false; }` (`lib.actionType`) | `{ }` plus what modules declare | What the box may run, see Actions |
 | textTools.\<name\>, screenTools.\<name\> | `{ label; prompt ? null; output ? "clipboard"; }` | see above | The menus of `ai text` and `ai screen`. `prompt = null` hands the text on unchanged (read aloud) |
 | journalReview.enable | bool | false | The daily journal review; needs `my.deck` |
 | journalReview.board | str | (required) | Deck board the cards are filed on |

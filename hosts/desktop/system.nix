@@ -108,6 +108,15 @@
       };
     };
   };
+  # What the fleet may ask this host to do (modules/fleet-actions)
+  my.fleet-actions.actions.sessions = {
+    description = "Show who is logged in on the desktop, and which session is on screen";
+    command = [
+      "${pkgs.systemd}/bin/loginctl"
+      "list-sessions"
+    ];
+  };
+
   my.game-streaming.server = {
     enable = true;
     display = "SUNSHINE";
