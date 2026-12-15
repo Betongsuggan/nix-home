@@ -98,6 +98,10 @@ in
           window_padding_width = 4;
           confirm_os_window_close = 0;
           enable_audio_bell = false;
+          # A floating window asks for its own size: with the last size
+          # remembered (a tile, usually the whole screen) Hyprland maximized
+          # every float and ignored its size rule
+          remember_window_size = "no";
           update_check_interval = 0;
           # kitty-scrollback.nvim talks to kitty over its remote-control
           # socket; socket-only keeps escape sequences from other programs

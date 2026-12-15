@@ -608,6 +608,23 @@ in
           ]
         else
           null;
+      # Tools of the home AI on the selection and on a screen region (modules/ai)
+      "Mod+X".spawn =
+        if config.my.ai.enable then
+          [
+            (getExe config.my.ai.package)
+            "text"
+          ]
+        else
+          null;
+      "Mod+Shift+Y".spawn =
+        if config.my.ai.enable then
+          [
+            (getExe config.my.ai.package)
+            "screen"
+          ]
+        else
+          null;
       # Send the clipboard to a tailnet device (modules/taildrop)
       "Mod+Shift+S".spawn =
         if config.my.taildrop.enable then [ (getExe config.my.taildrop.package) ] else null;

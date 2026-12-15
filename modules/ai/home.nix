@@ -25,6 +25,41 @@ let
       // args
     );
 
+  wm = config.my.window-manager;
+  hyprland = wm.enable && wm.backend == "hyprland";
+  dmenu = prompt: config.my.launcher.dmenu { inherit prompt; };
+
+  textTools = pkgs.writeText "ai-text-tools.json" (builtins.toJSON (attrValues cfg.textTools));
+  screenTools = pkgs.writeText "ai-screen-tools.json" (builtins.toJSON (attrValues cfg.screenTools));
+
+  toolType = types.submodule {
+    options = {
+      label = mkOption {
+        type = types.str;
+        description = "The line in the menu";
+      };
+      prompt = mkOption {
+        type = types.nullOr types.lines;
+        default = null;
+        description = "What the model is told to do with the text or image; null hands the text on unchanged (reading it aloud)";
+      };
+      output = mkOption {
+        type = types.enum [
+          "clipboard"
+          "window"
+          "speech"
+        ];
+        default = "clipboard";
+        description = "Where the answer goes: the clipboard, a floating terminal, or the speakers";
+      };
+    };
+  };
+
+  # glow drops its styling on a pipe unless told the style
+  glowStyle = if (config.stylix.polarity or "dark") == "light" then "light" else "dark";
+
+  only = "Answer with the resulting text only: no introduction, no quotes, no comments.";
+
   ai = pkgs.writeShellApplication {
     name = "ai";
     runtimeInputs =
@@ -33,11 +68,19 @@ let
         curl
         jq
         pipewire
+        findutils
+        glow
+        less
+        wl-clipboard
+        grim
+        slurp
       ])
+      ++ optional hyprland pkgs.hyprland
       ++ optional config.my.development.enable config.my.development.claudeCode;
     text = ''
       runtime="''${XDG_RUNTIME_DIR:-/tmp}/ai"
       mkdir -p "$runtime"
+      self=$(realpath "$0")
 
       die() {
         echo "ai: $*" >&2
@@ -179,11 +222,114 @@ let
         rm -f "$file"
       }
 
+      pick_text() { ${dmenu "Selection: what to do with it"}; }
+      pick_screen() { ${dmenu "Screen region: what to do with it"}; }
+
+      # The chosen entry of a tools file, as JSON
+      choose() {
+        local label
+        label=$("$2" < <(jq -r '.[].label' "$1")) || return 1
+        jq -ce --arg label "$label" 'map(select(.label == $label))[0] // empty' "$1"
+      }
+
+      # window [ask arguments]: the answer in a floating terminal, streamed,
+      # then rendered as Markdown in a pager. Stdin is the material
+      window() {
+        local job
+        job=$(mktemp -d "$runtime/job-XXXXXX")
+        cat >"$job/input"
+        printf '%s\0' "$@" >"$job/args"
+        ${
+          if hyprland then
+            ''hyprctl dispatch exec "[float on; size 900 600; center on] ${config.my.terminal.execCommand} $self _window $job" >/dev/null''
+          else
+            ''${config.my.terminal.execCommand} "$self" _window "$job" &''
+        }
+      }
+
+      # What the floating terminal runs
+      show() {
+        local job=$1 args=()
+        mapfile -d "" args <"$job/args"
+        printf '\033]2;AI\007'
+        if ask --stream "''${args[@]}" <"$job/input" | tee "$job/answer"; then
+          clear
+          CLICOLOR_FORCE=1 glow --style ${glowStyle} --width "$(($(stty size | cut -d ' ' -f 2) - 2))" "$job/answer" | less -Rc
+        else
+          echo
+          echo "No answer from the AI server (asleep, or off the tailnet). Press a key."
+          read -rsn 1 || true
+        fi
+        rm -rf "$job"
+      }
+
+      # run_tool <tool json> <text> [image]
+      run_tool() {
+        local tool=$1 input=$2 image=''${3:-} prompt output result args=()
+        prompt=$(jq -r '.prompt // ""' <<<"$tool")
+        output=$(jq -r '.output' <<<"$tool")
+        if [ -n "$image" ]; then
+          # No text to work on: the instruction is the prompt itself
+          args=(--image "$image" -- "$prompt")
+        elif [ -n "$prompt" ]; then
+          args=(--system "$prompt")
+        fi
+        if [ "$output" = window ]; then
+          window "''${args[@]}" <<<"$input"
+          return
+        fi
+        if [ -z "$prompt" ]; then
+          result=$input
+        else
+          result=$(ask --notify "''${args[@]}" <<<"$input") || return 1
+        fi
+        if [ "$output" = speech ]; then
+          speak <<<"$result"
+        else
+          wl-copy -- "$result"
+          ${notify {
+            summary = "Copied";
+            body = "\${result:0:200}";
+          }}
+        fi
+      }
+
+      # Tools on the selection: what is highlighted, else the clipboard
+      text() {
+        local input tool
+        input=$(wl-paste --primary --no-newline --type text 2>/dev/null || true)
+        if [ -z "''${input//[[:space:]]/}" ]; then
+          input=$(wl-paste --no-newline --type text 2>/dev/null || true)
+        fi
+        if [ -z "''${input//[[:space:]]/}" ]; then
+          ${notify { summary = "Nothing selected"; body = "Select or copy some text first"; }}
+          return 1
+        fi
+        tool=$(choose ${textTools} pick_text) || return 0
+        run_tool "$tool" "$input"
+      }
+
+      # Tools on a region of the screen (or an image file)
+      screen() {
+        local file=''${1:-} geometry tool
+        find "$runtime" -maxdepth 1 -name 'screen-*.png' -mmin +10 -delete
+        if [ -z "$file" ]; then
+          geometry=$(slurp) || return 0
+          file=$(mktemp "$runtime/screen-XXXXXX.png")
+          grim -g "$geometry" "$file"
+        fi
+        tool=$(choose ${screenTools} pick_screen) || return 0
+        run_tool "$tool" "" "$file"
+      }
+
       case "''${1:-}" in
         ask) shift; ask "$@" ;;
         transcribe) transcribe "''${2:-}" ;;
-        speak) speak ;;
+        speak)echo "       ai transcribe FILE | speak | backend PATH | text | screen [IMAGE]" >&2;;
         backend) backend_for "''${2:?ai backend PATH}" ;;
+        text) text ;;
+        screen) screen "''${2:-}" ;;
+        _window) show "''${2:?}" ;;
         *)
           echo "usage: ai ask [--from PATH] [--system TEXT] [--schema FILE] [--image FILE] [--model NAME] [--stream] [--notify] [PROMPT...]" >&2
           echo "       ai transcribe FILE | speak | backend PATH" >&2
@@ -252,6 +398,16 @@ in
       description = "Claude model for the small jobs that come out of a work path";
     };
 
+    textTools = mkOption {
+      type = types.attrsOf toolType;
+      description = "The menu of `ai text` (Mod+X): what can be done with the selected text. The defaults can be overridden per field";
+    };
+
+    screenTools = mkOption {
+      type = types.attrsOf toolType;
+      description = "The menu of `ai screen` (Mod+Shift+Y): what can be done with a region of the screen";
+    };
+
     package = mkOption {
       type = types.package;
       readOnly = true;
@@ -269,5 +425,45 @@ in
     ];
 
     home.packages = [ ai ];
+
+    my.ai.textTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
+      fix = {
+        label = "Fix spelling and grammar";
+        prompt = "Correct spelling, grammar and punctuation in the text. Keep its language, wording, tone and line breaks otherwise. ${only}";
+      };
+      english = {
+        label = "Translate to English";
+        prompt = "Translate the text to English. Keep its tone and formatting. ${only}";
+      };
+      swedish = {
+        label = "Translate to Swedish";
+        prompt = "Translate the text to Swedish. Keep its tone and formatting. ${only}";
+      };
+      shorten = {
+        label = "Shorten";
+        prompt = "Rewrite the text at about half its length, in the same language, keeping every fact that matters. ${only}";
+      };
+      explain = {
+        label = "Explain";
+        prompt = "Explain the text to a technical reader who lacks its context: what it says and what it means. Be brief. Use Markdown.";
+        output = "window";
+      };
+      read = {
+        label = "Read aloud";
+        output = "speech";
+      };
+    };
+
+    my.ai.screenTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
+      explain = {
+        label = "Explain this";
+        prompt = "Explain what this screenshot shows. If it shows an error, say what it means and what to try. Be brief. Use Markdown.";
+        output = "window";
+      };
+      text = {
+        label = "Copy the text";
+        prompt = "Transcribe all text in this image exactly, keeping the line breaks. ${only}";
+      };
+    };
   };
 }

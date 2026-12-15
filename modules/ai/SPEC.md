@@ -26,6 +26,28 @@ ai transcribe clip.wav
 ai backend ~/nix-home                                # prints home
 ```
 
+## Desktop tools (home backend)
+
+| Keys | Tool |
+|---|---|
+| Mod+X | `ai text`: a menu for the selected text (what is highlighted, else the clipboard): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification), explain (answer window), read aloud |
+| Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard). `ai screen FILE` does the same with an image file |
+
+The **answer window** is a floating terminal (900×600, centred, on Hyprland; an ordinary terminal window elsewhere) titled `AI`: the answer streams in, then is shown as rendered Markdown in a pager; `q` closes it.
+
+These tools act on what you hand them and always use the home backend, also when the selection comes from a work window: using one there is your decision each time.
+
+The menus are options, so a host can add its own or change a default field:
+
+```nix
+my.ai.textTools.formal = {
+  label = "Make it formal";
+  prompt = "Rewrite the text in a formal register. Answer with the text only.";
+  # output = "clipboard" (default) | "window" | "speech"
+};
+my.ai.textTools.english.label = "To English";
+```
+
 ## The `ai` command
 
 | Verb | Does |
@@ -34,6 +56,7 @@ ai backend ~/nix-home                                # prints home
 | `transcribe FILE` | Speech-to-text (speaches) |
 | `speak` | Text on stdin to speech (speaches), played with `pw-play` |
 | `backend PATH` | `home` or `claude` for that path |
+| `text`, `screen [IMAGE]` | The Mod+X and Mod+Shift+Y tools |
 
 `ask` options:
 
@@ -51,7 +74,7 @@ ai backend ~/nix-home                                # prints home
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| enable | bool | false | Install `ai` |
+| enable | bool | false | Install `ai` and bind its tools |
 | workPaths | list of str | `[ ]` | Directories whose content is work; needs `my.development` (Claude Code) |
 | home.llmUrl | str | `https://llm.<domain>` | Ollama. Also read by `my.development` for opencode, whether or not `enable` is set |
 | home.voiceUrl | str | `https://voice.<domain>` | speaches |
@@ -59,6 +82,7 @@ ai backend ~/nix-home                                # prints home
 | home.visionModel | str | `home.model` | Model for `--image` |
 | home.sttModel / ttsModel / ttsVoice | str | as `my.ai-server.voice` | speaches models and voice |
 | claude.model | str | `haiku` | Claude model for the small jobs out of a work path |
+| textTools.\<name\>, screenTools.\<name\> | `{ label; prompt ? null; output ? "clipboard"; }` | see above | The menus of `ai text` and `ai screen`. `prompt = null` hands the text on unchanged (read aloud) |
 | package | package (read-only) | | The `ai` command |
 
 ## Notes

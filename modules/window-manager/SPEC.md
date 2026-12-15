@@ -81,6 +81,7 @@ Screenshots are saved to `~/Pictures/Screenshots` (`my.window-manager.screenshot
 | Mod+S, Mod+N, Mod+P (+ XF86 media keys) | play/pause, next, previous |
 | Mod+O, D, E, C, U, Z, M, A, Shift+A | launcher: apps, web search, symbols, clipboard, wifi, bluetooth, monitors, audio out/in |
 | Mod+G | fleet dashboard (`modules/fleet-status`; users with `my.fleet-status.dashboard`) |
+| Mod+X, Mod+Shift+Y | home-AI tools on the selected text and on a screen region (`modules/ai`; users with `my.ai`) |
 | Mod+I, Mod+Shift+I | agents inbox, jump to the next waiting agent (`modules/agents`; users with `my.agents`) |
 | Mod+Ctrl+I | show/hide the special workspace `agents`, where `agents new` starts sessions (`agents workspace`) |
 | Mod+Shift+S | send the clipboard to a tailnet device (`modules/taildrop`; users with `my.taildrop`) |
