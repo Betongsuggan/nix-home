@@ -330,7 +330,8 @@ let
           --arg card "$cardid" --arg title "$title" --arg prompt "$prompt" --argjson worktree "$worktree" \
           '{ name: (if $name == "" then null else $name end), project: $project, path: $path,
              worktree: $worktree, board: $board, card: $card, title: $title, prompt: $prompt }' >"$file"
-        hyprctl dispatch exec "[workspace special:agents silent] ${config.my.terminal.execCommand} $self run $(basename "$file" .json)" >/dev/null
+        # Not silent: the special workspace comes up with the new session focused
+        hyprctl dispatch exec "[workspace special:agents] ${config.my.terminal.execCommand} $self run $(basename "$file" .json)" >/dev/null
 
         if [ -n "$cardid" ]; then
           deck move "$cardid" "$stack" >/dev/null || true

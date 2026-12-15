@@ -65,7 +65,7 @@ States: `●` waiting (Claude Code's `waiting`: a permission prompt or a questio
 
 1. Pick a project (`my.agents.projects`).
 2. Pick a task: a card of the project's Deck board, a typed title (created as a card in `deckStack` when the project has a board), or `Blank session`.
-3. A terminal opens on the special workspace `agents` (out of sight; Mod+Ctrl+I, or focus the agent from the inbox) running `claude --name <task> [--worktree <task>] "<prompt>"` in the project, through `direnv exec` when the project has an `.envrc`. The name is the title as a slug, prefixed with the card id (`188-agents-module-with-cli`); the prompt is the card's title and description.
+3. A terminal opens on the special workspace `agents`, which comes up with the new session focused (Mod+Ctrl+I hides it and brings it back; the inbox focuses a single agent), running `claude --name <task> [--worktree <task>] "<prompt>"` in the project, through `direnv exec` when the project has an `.envrc`. The name is the title as a slug, prefixed with the card id (`188-agents-module-with-cli`); the prompt is the card's title and description.
 4. The card moves to `deckStack` with a comment naming the session and host. The task is recorded in `$XDG_STATE_HOME/agents/<name>.json` (shown as `task` in `list --json`).
 
 ## Notes
