@@ -143,6 +143,15 @@ let
           hyprctl reload >/dev/null
           sleep 1
         fi
+        # Windows follow the picture: a screen that goes off hands its
+        # workspaces to the first screen Hyprland knows, which can be one
+        # nobody looks at (a virtual streaming output). Move every workspace
+        # with windows that is not on a wanted screen to the first wanted one
+        local target=''${wanted[$1]} workspace
+        for workspace in $(hyprctl workspaces -j | jq -r --arg keep "''${wanted[*]}" \
+          '($keep | split(" ")) as $keep | .[] | select(.id > 0 and .windows > 0 and (.monitor as $monitor | $keep | index($monitor) | not)) | .id'); do
+          hyprctl dispatch moveworkspacetomonitor "$workspace $target" >/dev/null
+        done
         local other
         for name in "''${!match[@]}"; do
           if [ -n "''${wanted[$name]:-}" ]; then
@@ -155,6 +164,7 @@ let
           fi
           echo "Screen off: $name"
         done
+        hyprctl dispatch focusmonitor "$target" >/dev/null
       }
 
       audio() {
