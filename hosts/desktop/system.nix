@@ -45,7 +45,7 @@
       # synthetic EDID for it. amdgpu must see *some* output to finish init
       # and let Hyprland start (gamer tty1 → exec-once → graphical-session
       # → sunshine). Targeting DP-1 (unused) leaves the real DP-2 ultrawide
-      # and HDMI-A-1 4K untouched so their normal EDID negotiation is
+      # and HDMI-A-2 4K untouched so their normal EDID negotiation is
       # preserved. The EDID is critical: forcing the connector on without
       # one crashes RDNA4 in dc_resource_is_dsc_encoding_supported.
       "video=DP-1:1920x1080@60D"
@@ -116,8 +116,38 @@
       "list-sessions"
     ];
   };
-  # The screens and audio outputs of the session on screen, as two more tools
-  my.modes.enable = true;
+  # Which screen, sound and session are in use, switched by name from
+  # anywhere in the fleet (modules/modes). Screens are matched by model, so
+  # they may move to another port
+  my.modes = {
+    enable = true;
+    screens = {
+      monitor = "Dell Inc. AW3425DW";
+      tv = "LG Electronics LG TV";
+    };
+    modes = {
+      desk = {
+        description = "the ultrawide monitor at the desk with the desk speakers, for working or playing at the desk";
+        screens = [ "monitor" ];
+        audio = "alsa_output.usb-Audioengine_LLC_Audioengine_2__9282FC4D2000002A1000-02.analog-stereo";
+        user = "betongsuggan";
+      };
+      tv = {
+        description = "the TV with the TV's sound, for playing from the sofa";
+        screens = [ "tv" ];
+        audio = "alsa_output.pci-0000_09_00.1.hdmi-stereo-extra3";
+        user = "gamer";
+      };
+      # Sunshine's own preparation, without waiting for a client to connect
+      stream = {
+        description = "no physical screen, only the virtual display, for playing over Moonlight from another device";
+        user = "gamer";
+        users = [ "gamer" ];
+        commands = [ [ "prepare-streaming-session" ] ];
+        leave = [ [ "restore-monitors" ] ];
+      };
+    };
+  };
 
   my.game-streaming.server = {
     enable = true;
