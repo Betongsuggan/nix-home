@@ -602,7 +602,13 @@ in
       };
     };
 
-    # not; a working one keeps the normal border
+    # Claude Code announces a waiting session itself through the terminal
+    # (kitty turns that into a desktop notification), also when the session
+    # is in view. The cards of this module replace it
+    programs.kitty.settings.filter_notification = mkIf (config.my.terminal.backend == "kitty") ''title:"^Claude Code$"'';
+
+    # Border by state, whether the window is focused or not; a working one
+    # keeps the normal border
     my.window-manager.hyprland.windowRules = [
       "border_color ${rgb colors.orange} ${rgb colors.orange}, match:tag agent-waiting"
       "border_size 2, match:tag agent-waiting"
