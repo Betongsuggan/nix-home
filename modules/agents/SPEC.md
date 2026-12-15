@@ -72,4 +72,5 @@ States: `●` waiting (Claude Code's `waiting`: a permission prompt or a questio
 
 - Whether the launcher's dmenu returns a typed line that matches no entry decides if step 2 accepts free text; if it does not, create the card first (`deck add`) or start blank.
 - `direnv exec` loads the environment of the project checkout; a worktree is created by Claude Code afterwards and shares it.
+- **Names** are Claude Code's session names: `/rename` in the session (`<leader>am` in nvim, `modules/editor`), `claude --name`, or the task name from `agents new`. A session still carrying the placeholder (`<directory>-<two hex digits>`, before Claude Code generates a title) is shown with its checkout's branch, `cloud-41 (fix/optional-input)`, unless that is `main`/`master` or a detached HEAD; `focus` and the task record keep the bare name.
 - Not here yet: a phone push when away from the desk (Claude Code's remote control plus a presence file from the lock handler), trackers other than Deck, sessions hosted with `claude --bg`, kitty's native agent status (kitty ≥ 0.50), a Deck comment when a session ends.

@@ -90,6 +90,30 @@ in
             end,
           })
         '';
+        # <leader>am names the Claude Code session, which is what the window
+        # title, the Mod+I inbox and the notifications show (modules/agents):
+        # /rename typed into the running session, or a new one started named.
+        # Enter goes separately, so the burst isn't taken for a paste
+        extraConfigLuaPost = ''
+          vim.keymap.set("n", "<leader>am", function()
+            vim.ui.input({ prompt = "Claude session name: " }, function(name)
+              name = name and vim.trim(name):gsub("%s+", "-") or ""
+              if name == "" then
+                return
+              end
+              local buf = require("claudecode.terminal").get_active_terminal_bufnr()
+              local job = buf and vim.b[buf].terminal_job_id
+              if job then
+                vim.fn.chansend(job, "/rename " .. name)
+                vim.defer_fn(function()
+                  vim.fn.chansend(job, "\r")
+                end, 150)
+              else
+                vim.cmd("ClaudeCode --name " .. vim.fn.fnameescape(name))
+              end
+            end)
+          end, { desc = "Name the Claude session" })
+        '';
       })
     ];
   };

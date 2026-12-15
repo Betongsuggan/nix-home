@@ -84,7 +84,7 @@ let
       # Every session with its state, its window (the first ancestor process
       # that owns a Hyprland window) and the nvim it runs in, most urgent first
       rows() {
-        local sessions clients extra="" pid p addr nvim previous key value
+        local sessions clients extra="" pid p addr nvim previous key value branches dir
         local -A owner=()
         sessions=$(claude agents --json 2>/dev/null) || sessions='[]'
         clients=$(hyprctl -j clients 2>/dev/null) || clients='[]'
@@ -112,9 +112,16 @@ let
         done
         extra=$(jq -R -s 'split("\n") | map(select(. != "") | split("\t")
           | { (.[0]): { address: .[1], nvim: .[2] } }) | add // {}' <<<"$extra")
+        # The branch of each directory holding a session that still has
+        # Claude Code's placeholder name (<directory>-<two hex digits>)
+        branches=$(jq -r '.[] | select((.name // "") | test("-[0-9a-f]{2}$")) | .cwd' <<<"$sessions" | sort -u \
+          | while IFS= read -r dir; do
+            printf '%s\t%s\n' "$dir" "$(git -C "$dir" branch --show-current 2>/dev/null || true)"
+          done | jq -R -s 'split("\n") | map(select(. != "") | split("\t") | { (.[0]): (.[1] // "") }) | add // {}')
         jq -n --argjson sessions "$sessions" --argjson clients "$clients" --argjson extra "$extra" \
-          --argjson previous "$previous" --argjson tasks "$(tasks_json)" '
+          --argjson previous "$previous" --argjson tasks "$(tasks_json)" --argjson branches "$branches" '
           def state: if .status == "waiting" then "waiting" elif .status == "idle" then "idle" else "busy" end;
+          def plain: gsub("[^A-Za-z0-9 ._/()-]"; "");
           [ $sessions[]
             | . as $s
             | ($extra[.pid | tostring] // {}) as $w
@@ -122,17 +129,24 @@ let
             | ($previous[.sessionId] // {}) as $before
             | state as $state
             | (.name // .sessionId[0:8]) as $name
+            | (.cwd | split("/") | last) as $directory
+            | ($branches[.cwd] // "") as $branch
+            # A placeholder says nothing; the branch at least says what for
+            | (if ($name | startswith($directory + "-")) and ($name | test("-[0-9a-f]{2}$"))
+                  and ($branch | IN("", "main", "master") | not)
+               then "\($name) (\($branch))" else $name end) as $display
             | { waiting: "●", idle: "○", busy: "◌" }[$state] as $glyph
             | (if $state == "waiting" then (.waitingFor // "needs you")
                elif $state == "idle" then "your turn" else "working" end) as $label
             | {
                 sessionId, pid, cwd,
                 name: $name,
+                display: $display,
                 project: (.cwd | sub("/\\.claude/worktrees/[^/]+$"; "") | split("/") | last),
                 state: $state,
                 glyph: $glyph,
                 label: $label,
-                title: "\($glyph) \($name | gsub("[^A-Za-z0-9 ._-]"; "")) · \($label | gsub("[^A-Za-z0-9 ._-]"; ""))",
+                title: "\($glyph) \($display | plain) · \($label | plain)",
                 address: ($w.address // ""),
                 nvim: ($w.nvim // ""),
                 workspace: ($window.workspace.name // ""),
@@ -238,7 +252,7 @@ let
         # Cards: when an agent starts waiting or hands the turn back, unless
         # its window has the focus; gone when it moves on or is looked at
         jq -r --argjson previous "$previous" '.[]
-          | [ .sessionId, .state, ($previous[.sessionId].state // "new"), .address, .name, .label ] | @tsv' <<<"$data" \
+          | [ .sessionId, .state, ($previous[.sessionId].state // "new"), .address, .display, .label ] | @tsv' <<<"$data" \
           | while IFS=$'\t' read -r session state before addr name label; do
             if [ -n "$addr" ] && [ "$addr" = "$active" ]; then
               close_card "$session"
@@ -350,7 +364,7 @@ let
           if [ "''${2:-}" = --json ]; then
             rows
           else
-            rows | jq -r '.[] | [ .glyph, .name, .project, .label, .workspace ] | @tsv' | column -t -s $'\t'
+            rows | jq -r '.[] | [ .glyph, .display, .project, .label, .workspace ] | @tsv' | column -t -s $'\t'
           fi
           ;;
         summary)
@@ -375,7 +389,7 @@ let
           ;;
         pick)
           data=$(fresh_rows)
-          menu=$(jq -r '.[] | "\(.glyph)  \(.name)   \(.project)   \(.label)"' <<<"$data")
+          menu=$(jq -r '.[] | "\(.glyph)  \(.display)   \(.project)   \(.label)"' <<<"$data")
           choice=$(printf '%s\n' "$menu" "+ New task" "Show the agents workspace" | sed '/^$/d' | pick_agent) || exit 0
           case "$choice" in
             "") ;;
