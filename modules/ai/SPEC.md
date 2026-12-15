@@ -62,11 +62,11 @@ my.ai.actions.speaker_voicing = {
 };
 ```
 
-The actions are handed to the model as tools. When it calls one, `ai` runs it only if the name is declared, every argument is a declared parameter, none is missing, and an `enum` parameter has one of its values; anything else ends in a "Not done" notification. A parameter without `enum` accepts any text, as one argument. The command's output is shown in a notification, or in the answer window when it is long.
+The actions are handed to the model as tools. When it calls one, the server runs it only if the name is declared, every argument is a declared parameter, none is missing, and an `enum` parameter has one of its values; anything else ends in a "Not done" or "Failed" notification. A parameter without `enum` accepts any text, as one argument. The command's output is shown in a notification, or in the answer window when it is long.
 
 Declared today: `lock_screen`, `stop_reading` (`ai quiet`), `explain_failures` (`ai why`) and `system_changes` (`ai changes`) (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
 
-Actions of **other hosts** are added automatically: whatever a host declares in `my.fleet-actions` (`modules/fleet-actions`) appears in this box as `<host>_<action>`, described as "On the host desktop: …", and runs `fleet <host> <action>` (which wakes the host first when it sleeps). They exist for a user who is one of the fleet's admin identities.
+The box does not run commands itself: every action is a tool of an MCP server, and the box calls it through `fleet`, the MCP client (`modules/fleet-actions`). The actions declared here are served by this user's own server (`~/.config/fleet/servers.json`); the tools of **other hosts** (`my.fleet-actions` there) appear next to them as `<host>_<tool>`, described as "On the host desktop: …". Calling one wakes the host first when it sleeps. `fleet tools` shows everything the box can call.
 
 ## The system explains itself (home backend)
 

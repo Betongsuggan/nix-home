@@ -15,42 +15,6 @@ with lib;
 
 let
   cfg = config.my.ai;
-  selfLib = inputs.self.lib;
-  host = osConfig.my.common.host;
-
-  # What the other hosts let the fleet do (my.fleet-actions on each), for a
-  # user whose keys their `fleet` account accepts: each becomes an action of
-  # the box that calls `fleet <host> <action>`
-  fleetActions =
-    optionalAttrs
-      (elem {
-        inherit host;
-        user = config.home.username;
-      } selfLib.fleetPeers)
-      (
-        concatMapAttrs
-          (
-            name: _:
-            mapAttrs' (
-              action: spec:
-              nameValuePair "${replaceStrings [ "-" ] [ "_" ] name}_${action}" {
-                description = "On the host ${name}: ${spec.description}";
-                command = [
-                  (getExe osConfig.my.fleet-actions.client)
-                  name
-                  action
-                ]
-                ++ map (parameter: "${parameter}={${parameter}}") (attrNames spec.parameters);
-                inherit (spec) parameters confirm;
-              }
-            ) inputs.self.nixosConfigurations.${name}.config.my.fleet-actions.actions
-          )
-          (
-            filterAttrs (
-              name: h: name != host && (h.ssh.host or null) != null && inputs.self.nixosConfigurations ? ${name}
-            ) selfLib.hosts
-          )
-      );
   inherit (inputs.self.lib) domain;
 
   notify =
@@ -69,31 +33,17 @@ let
   textTools = pkgs.writeText "ai-text-tools.json" (builtins.toJSON (attrValues cfg.textTools));
   screenTools = pkgs.writeText "ai-screen-tools.json" (builtins.toJSON (attrValues cfg.screenTools));
 
-  # The actions the box may run, and the same list as Ollama tools
-  actions = pkgs.writeText "ai-actions.json" (builtins.toJSON cfg.actions);
-  tools = pkgs.writeText "ai-tools.json" (
-    builtins.toJSON (
-      mapAttrsToList (name: action: {
-        type = "function";
-        function = {
-          inherit name;
-          inherit (action) description;
-          parameters = {
-            type = "object";
-            properties = mapAttrs (
-              _: parameter:
-              {
-                type = "string";
-              }
-              // optionalAttrs (parameter.description != "") { inherit (parameter) description; }
-              // optionalAttrs (parameter.enum != null) { inherit (parameter) enum; }
-            ) action.parameters;
-            required = attrNames action.parameters;
-          };
-        };
-      }) cfg.actions
-    )
-  );
+  # This user's own MCP server: the declared actions are its tools. `fleet`
+  # (modules/fleet-actions) is the client for it and for every host's
+  fleet = osConfig.my.fleet-actions;
+  localServer = {
+    local = true;
+    command = [
+      (getExe fleet.server)
+      (pkgs.writeText "ai-actions.json" (builtins.toJSON cfg.actions))
+      "local"
+    ];
+  };
 
   inherit (inputs.self.lib) actionType;
 
@@ -184,6 +134,7 @@ let
         nvd
       ])
       ++ optional cfg.journalReview.enable config.my.deck.package
+      ++ [ fleet.client ]
       ++ optional hyprland pkgs.hyprland
       ++ optional config.my.development.enable config.my.development.claudeCode;
     text = ''
@@ -524,33 +475,36 @@ let
         open_window "$job"
       }
 
-      # act <tool call>: run a declared action. The name must be declared and
-      # every argument must be one of its parameters (and of its enum)
+      # act <tool call>: call a tool of one of the MCP servers `fleet` knows
+      # (this user's own actions, and every host's). The server checks the
+      # arguments against its declaration and runs the command
       act() {
-        local call=$1 name spec description line out status argv=()
+        local call=$1 name tool description out status busy
         name=$(jq -r '.name // ""' <<<"$call")
-        spec=$(jq -c --arg name "$name" '.[$name] // empty' ${actions})
-        if [ -z "$spec" ]; then
+        if ! tool=$(fleet info "$name" 2>/dev/null); then
           ${notify {
             summary = "Not done";
             body = "The model asked for an action that does not exist: $name";
           }}
           return 1
         fi
-        description=$(jq -r '.description' <<<"$spec")
-        if ! out=$(jq -r --argjson spec "$spec" ${escapeShellArg inputs.self.lib.actionArgv} <<<"$call" 2>/dev/null); then
-          ${notify {
-            summary = "Not done";
-            body = "$description: the model gave arguments that are not allowed";
-          }}
-          return 1
-        fi
-        while IFS= read -r line; do argv+=("$(base64 -d <<<"$line")"); done <<<"$out"
-        if [ "$(jq -r '.confirm' <<<"$spec")" = true ]; then
+        description=$(jq -r 'if .local then .description else "\(.server): \(.description)" end' <<<"$tool")
+        if [ "$(jq -r '.confirm' <<<"$tool")" = true ]; then
           [ "$(printf 'Yes: %s\nNo\n' "$description" | pick_confirm)" != No ] || return 0
         fi
+        # Another host may have to be woken first
+        (
+          sleep 3
+          ${notify {
+            summary = "Working on it";
+            body = "$description";
+            timeout = 4000;
+          }}
+        ) >/dev/null 2>&1 &
+        busy=$!
         status=0
-        out=$("''${argv[@]}" 2>&1) || status=$?
+        out=$(fleet run "$name" "$(jq -c '.arguments // {}' <<<"$call")" 2>&1) || status=$?
+        kill "$busy" 2>/dev/null || true
         if [ "$status" -ne 0 ]; then
           ${notify {
             summary = "Failed: $description";
@@ -574,10 +528,13 @@ let
         prompt=$(pick_box < <(tac "$history" 2>/dev/null | awk '!seen[$0]++' | head -n 10)) || return 0
         [ -n "''${prompt//[[:space:]]/}" ] || return 0
         printf '%s\n' "$prompt" >>"$history"
+        # The servers that answer now are asked again for their tools, for
+        # the next prompt; this one uses what is remembered
+        setsid -f fleet tools --refresh >/dev/null 2>&1 || true
         job=$(mktemp -d "$runtime/job-XXXXXX")
         body=$(jq -n --arg model ${escapeShellArg cfg.home.model} --arg system ${escapeShellArg boxPrompt} \
-          --arg prompt "$prompt" --arg now "$(date '+%A %-d %B %Y, %H:%M')" --slurpfile tools ${tools} \
-          '{ model: $model, stream: true, think: false, tools: $tools[0],
+          --arg prompt "$prompt" --arg now "$(date '+%A %-d %B %Y, %H:%M')" --argjson tools "$(fleet tools --ollama)" \
+          '{ model: $model, stream: true, think: false, tools: $tools,
              messages: [ { role: "system", content: ($system + "Now: " + $now) }, { role: "user", content: $prompt } ] }')
         wake_notice
         while IFS= read -r line; do
@@ -960,130 +917,130 @@ in
     };
   };
 
-  config = mkIf cfg.enable (mkMerge [
-    { my.ai.actions = fleetActions; }
-    {
-      assertions = [
-        {
-          assertion = cfg.workPaths == [ ] || config.my.development.enable;
-          message = "my.ai.workPaths sends work content to Claude Code, which my.development installs.";
-        }
-        {
-          assertion = !cfg.journalReview.enable || config.my.deck.enable;
-          message = "my.ai.journalReview files its findings with the deck command (my.deck).";
-        }
+  config = mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.workPaths == [ ] || config.my.development.enable;
+        message = "my.ai.workPaths sends work content to Claude Code, which my.development installs.";
+      }
+      {
+        assertion = !cfg.journalReview.enable || config.my.deck.enable;
+        message = "my.ai.journalReview files its findings with the deck command (my.deck).";
+      }
+    ];
+
+    home.packages = [ ai ] ++ optional config.programs.nh.enable rebuild;
+
+    # This user's actions as a server of the `fleet` client
+    xdg.configFile."fleet/servers.json".text = builtins.toJSON { local = localServer; };
+
+    # When the selection and the clipboard last changed, for `ai text`
+    systemd.user.services.ai-selection-watch = {
+      Unit = {
+        Description = "Note when the selection and the clipboard change";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
+      };
+      Service = {
+        ExecStart = pkgs.writeShellScript "ai-selection-watch" ''
+          mkdir -p "$XDG_RUNTIME_DIR/ai"
+          cd "$XDG_RUNTIME_DIR/ai"
+          ${pkgs.wl-clipboard}/bin/wl-paste --primary --watch ${pkgs.coreutils}/bin/touch primary &
+          ${pkgs.wl-clipboard}/bin/wl-paste --watch ${pkgs.coreutils}/bin/touch clipboard &
+          wait -n
+        '';
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
+
+    # Daily, and at the next login when the laptop was off or asleep
+    systemd.user.services.ai-journal-review = mkIf cfg.journalReview.enable {
+      Unit.Description = "Review the journal's new errors and file the ones worth fixing in Deck";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${getExe ai} review";
+      };
+    };
+    systemd.user.timers.ai-journal-review = mkIf cfg.journalReview.enable {
+      Unit.Description = "Daily journal review";
+      Timer = {
+        OnCalendar = "daily";
+        Persistent = true;
+        RandomizedDelaySec = "10min";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+
+    my.ai.actions.stop_reading = {
+      description = "Stop reading aloud (be quiet)";
+      command = [
+        "ai"
+        "quiet"
       ];
+    };
+    my.ai.actions.explain_failures = {
+      description = "Explain what is failing on this machine (failed services, errors in the journal)";
+      command = [
+        "ai"
+        "why"
+      ];
+    };
+    my.ai.actions.system_changes = {
+      description = "Show what the last system rebuild changed (package upgrades)";
+      command = [
+        "ai"
+        "changes"
+      ];
+    };
 
-      home.packages = [ ai ] ++ optional config.programs.nh.enable rebuild;
+    my.ai.actions.lock_screen = {
+      description = "Lock the screen";
+      command = [
+        "${pkgs.systemd}/bin/loginctl"
+        "lock-session"
+      ];
+    };
 
-      # When the selection and the clipboard last changed, for `ai text`
-      systemd.user.services.ai-selection-watch = {
-        Unit = {
-          Description = "Note when the selection and the clipboard change";
-          PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ];
-        };
-        Service = {
-          ExecStart = pkgs.writeShellScript "ai-selection-watch" ''
-            mkdir -p "$XDG_RUNTIME_DIR/ai"
-            cd "$XDG_RUNTIME_DIR/ai"
-            ${pkgs.wl-clipboard}/bin/wl-paste --primary --watch ${pkgs.coreutils}/bin/touch primary &
-            ${pkgs.wl-clipboard}/bin/wl-paste --watch ${pkgs.coreutils}/bin/touch clipboard &
-            wait -n
-          '';
-          Restart = "on-failure";
-          RestartSec = 5;
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
+    my.ai.textTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
+      fix = {
+        label = "Fix spelling and grammar";
+        prompt = "Correct spelling, grammar and punctuation in the text. Keep its language, wording, tone and line breaks otherwise. ${only}";
       };
+      english = {
+        label = "Translate to English";
+        prompt = "Translate the text to English. Keep its tone and formatting. ${only}";
+      };
+      swedish = {
+        label = "Translate to Swedish";
+        prompt = "Translate the text to Swedish. Keep its tone and formatting. ${only}";
+      };
+      shorten = {
+        label = "Shorten";
+        prompt = "Rewrite the text at about half its length, in the same language, keeping every fact that matters. ${only}";
+      };
+      explain = {
+        label = "Explain";
+        prompt = "Explain the text to a technical reader who lacks its context: what it says and what it means. Be brief. Use Markdown.";
+        output = "window";
+      };
+      read = {
+        label = "Read aloud";
+        output = "speech";
+      };
+    };
 
-      # Daily, and at the next login when the laptop was off or asleep
-      systemd.user.services.ai-journal-review = mkIf cfg.journalReview.enable {
-        Unit.Description = "Review the journal's new errors and file the ones worth fixing in Deck";
-        Service = {
-          Type = "oneshot";
-          ExecStart = "${getExe ai} review";
-        };
+    my.ai.screenTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
+      explain = {
+        label = "Explain this";
+        prompt = "Explain what this screenshot shows. If it shows an error, say what it means and what to try. Be brief. Use Markdown.";
+        output = "window";
       };
-      systemd.user.timers.ai-journal-review = mkIf cfg.journalReview.enable {
-        Unit.Description = "Daily journal review";
-        Timer = {
-          OnCalendar = "daily";
-          Persistent = true;
-          RandomizedDelaySec = "10min";
-        };
-        Install.WantedBy = [ "timers.target" ];
+      text = {
+        label = "Copy the text";
+        prompt = "Transcribe all text in this image exactly, keeping the line breaks. ${only}";
       };
-
-      my.ai.actions.stop_reading = {
-        description = "Stop reading aloud (be quiet)";
-        command = [
-          "ai"
-          "quiet"
-        ];
-      };
-      my.ai.actions.explain_failures = {
-        description = "Explain what is failing on this machine (failed services, errors in the journal)";
-        command = [
-          "ai"
-          "why"
-        ];
-      };
-      my.ai.actions.system_changes = {
-        description = "Show what the last system rebuild changed (package upgrades)";
-        command = [
-          "ai"
-          "changes"
-        ];
-      };
-
-      my.ai.actions.lock_screen = {
-        description = "Lock the screen";
-        command = [
-          "${pkgs.systemd}/bin/loginctl"
-          "lock-session"
-        ];
-      };
-
-      my.ai.textTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
-        fix = {
-          label = "Fix spelling and grammar";
-          prompt = "Correct spelling, grammar and punctuation in the text. Keep its language, wording, tone and line breaks otherwise. ${only}";
-        };
-        english = {
-          label = "Translate to English";
-          prompt = "Translate the text to English. Keep its tone and formatting. ${only}";
-        };
-        swedish = {
-          label = "Translate to Swedish";
-          prompt = "Translate the text to Swedish. Keep its tone and formatting. ${only}";
-        };
-        shorten = {
-          label = "Shorten";
-          prompt = "Rewrite the text at about half its length, in the same language, keeping every fact that matters. ${only}";
-        };
-        explain = {
-          label = "Explain";
-          prompt = "Explain the text to a technical reader who lacks its context: what it says and what it means. Be brief. Use Markdown.";
-          output = "window";
-        };
-        read = {
-          label = "Read aloud";
-          output = "speech";
-        };
-      };
-
-      my.ai.screenTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
-        explain = {
-          label = "Explain this";
-          prompt = "Explain what this screenshot shows. If it shows an error, say what it means and what to try. Be brief. Use Markdown.";
-          output = "window";
-        };
-        text = {
-          label = "Copy the text";
-          prompt = "Transcribe all text in this image exactly, keeping the line breaks. ${only}";
-        };
-      };
-    }
-  ]);
+    };
+  };
 }

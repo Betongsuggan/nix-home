@@ -456,8 +456,9 @@ rec {
     collectIds devices // collectIds hosts // hostUserIds;
 
   # A command something else may ask for by name: an action of the AI box
-  # (my.ai.actions, modules/ai) or of the fleet (my.fleet-actions). Run
-  # without a shell, after `actionArgv` has checked the arguments
+  # (my.ai.actions, modules/ai) or of the fleet (my.fleet-actions): a tool of
+  # an MCP server (modules/fleet-actions), which checks the arguments and
+  # runs the command without a shell
   actionType = lib.types.submodule {
     options = {
       description = lib.mkOption {
@@ -495,20 +496,4 @@ rec {
       };
     };
   };
-
-  # jq program: from `{ arguments }` on stdin and the action as `$spec`, the
-  # command with its parameters filled in, one base64 line per argument. It
-  # fails on an argument the action does not declare, on a missing one, and
-  # on a value outside a parameter's enum
-  actionArgv = ''
-    (.arguments // {}) as $given | $spec.parameters as $parameters
-    | if ([ $given | keys[] ] - [ $parameters | keys[] ] | length) > 0 then error("unknown argument") else . end
-    | if any($parameters | to_entries[];
-             $given[.key] as $value | ($value | type) != "string"
-             or (.value.enum != null and (.value.enum | index([ $value ])) == null))
-      then error("argument missing or not allowed") else . end
-    | $spec.command[]
-    | reduce ($parameters | keys[]) as $key (.; split("{" + $key + "}") | join($given[$key]))
-    | @base64
-  '';
 }
