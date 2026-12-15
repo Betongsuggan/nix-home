@@ -31,7 +31,7 @@ ai backend ~/nix-home                                # prints home
 | Keys | Tool |
 |---|---|
 | Mod+Y | `ai box`: one prompt in the launcher (the last ten prompts are listed for reuse). The model either answers, in the answer window, or runs one of the declared actions |
-| Mod+X | `ai text`: a menu for the selected text (what is highlighted, else the clipboard): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification), explain (answer window), read aloud |
+| Mod+X | `ai text`: a menu for the text you selected or copied, whichever happened last (the menu's first line shows the text; a last line switches to the other one): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification naming the tool and showing the result), explain (answer window), read aloud |
 | Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard). `ai screen FILE` does the same with an image file |
 
 The **answer window** is a floating terminal (900×600, centred, on Hyprland; an ordinary terminal window elsewhere) titled `AI`: the answer streams in, then is shown as rendered Markdown in a pager; `q` closes it.
@@ -133,3 +133,4 @@ rebuild [switch|boot|test]  # `ai run nh os switch`
 - **Explanations are a first reading, not a diagnosis.** On the tests of 2026-12-15 `ai why` and `ai explain` found the right lines and named the failing thing, but also suggested a unit that does not exist and a cause the log did not support; the journal review judged the same journal differently on two runs. Read the quoted lines, not only the conclusion.
 - **Speech-to-text is slow**: 17 s for a two-second clip with the server warm (CPU container, 2026-12-15). Fine for voice notes, not for dictation.
 - The claude backend runs with no tools, no MCP servers and no session persistence, in `$XDG_RUNTIME_DIR/ai`; a call takes about 3 s. While it runs, Claude Code lists it as a session in that directory, which `modules/agents` must ignore.
+- **Selection or clipboard.** The user service `ai-selection-watch` (two `wl-paste --watch`) notes when each changes, so `ai text` takes the newer one; a selection made long ago does not win over something just copied. Without the service's timestamps the selection wins when it has text.

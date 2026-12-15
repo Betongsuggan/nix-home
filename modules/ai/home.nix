@@ -327,7 +327,9 @@ let
         rm -f "$file"
       }
 
-      pick_text() { ${dmenu "Selection: what to do with it"}; }
+      pick_text() { ${dmenu "What to do with the text on the first line"}; }
+      # One line of at most 70 characters
+      preview() { tr -s "[:space:]" " " | cut -c 1-70; }
       pick_screen() { ${dmenu "Screen region: what to do with it"}; }
 
       # The chosen entry of a tools file, as JSON
@@ -387,7 +389,7 @@ let
 
       # run_tool <tool json> <text> [image]
       run_tool() {
-        local tool=$1 input=$2 image=''${3:-} prompt output result args=()
+        local tool=$1 input=$2 image=''${3:-} prompt output result label args=()
         prompt=$(jq -r '.prompt // ""' <<<"$tool")
         output=$(jq -r '.output' <<<"$tool")
         if [ -n "$image" ]; then
@@ -408,27 +410,54 @@ let
         if [ "$output" = speech ]; then
           speak <<<"$result"
         else
+          label=$(jq -r .label <<<"$tool")
           wl-copy -- "$result"
           ${notify {
-            summary = "Copied";
-            body = "\${result:0:200}";
+            summary = "Copied: $label";
+            body = "\${result:0:300}";
+            timeout = 10000;
           }}
         fi
       }
 
-      # Tools on the selection: what is highlighted, else the clipboard
+      # Tools on the selection or the clipboard, whichever changed last (the
+      # ai-selection-watch service keeps the two timestamps; without them
+      # the selection). The menu's first line shows the text it acts on and
+      # a last line switches to the other one
       text() {
-        local input tool
-        input=$(wl-paste --primary --no-newline --type text 2>/dev/null || true)
-        if [ -z "''${input//[[:space:]]/}" ]; then
-          input=$(wl-paste --no-newline --type text 2>/dev/null || true)
+        local primary clipboard source=primary input other label tool
+        primary=$(wl-paste --primary --no-newline --type text 2>/dev/null || true)
+        clipboard=$(wl-paste --no-newline --type text 2>/dev/null || true)
+        if [ -z "''${primary//[[:space:]]/}" ]; then
+          source=clipboard
+        elif [ -n "''${clipboard//[[:space:]]/}" ] && [ "$runtime/clipboard" -nt "$runtime/primary" ]; then
+          source=clipboard
         fi
-        if [ -z "''${input//[[:space:]]/}" ]; then
-          ${notify { summary = "Nothing selected"; body = "Select or copy some text first"; }}
-          return 1
-        fi
-        tool=$(choose ${textTools} pick_text) || return 0
-        run_tool "$tool" "$input"
+        while true; do
+          if [ "$source" = primary ]; then input=$primary other=$clipboard; else input=$clipboard other=$primary; fi
+          if [ -z "''${input//[[:space:]]/}" ]; then
+            ${notify { summary = "Nothing selected"; body = "Select or copy some text first"; }}
+            return 1
+          fi
+          label=$(
+            {
+              if [ "$source" = primary ]; then echo "Selected: $(preview <<<"$input")"; else echo "Copied: $(preview <<<"$input")"; fi
+              jq -r '.[].label' ${textTools}
+              if [ -n "''${other//[[:space:]]/}" ] && [ "$other" != "$input" ]; then
+                if [ "$source" = primary ]; then echo "Use the clipboard instead: $(preview <<<"$other")"; else echo "Use the selection instead: $(preview <<<"$other")"; fi
+              fi
+            } | pick_text
+          ) || return 0
+          case "$label" in
+            "Use the clipboard instead: "*) source=clipboard ;;
+            "Use the selection instead: "*) source=primary ;;
+            *)
+              tool=$(jq -ce --arg label "$label" 'map(select(.label == $label))[0] // empty' ${textTools}) || continue
+              run_tool "$tool" "$input"
+              return
+              ;;
+          esac
+        done
       }
 
       # Tools on a region of the screen (or an image file)
@@ -897,6 +926,27 @@ in
     ];
 
     home.packages = [ ai ] ++ optional config.programs.nh.enable rebuild;
+
+    # When the selection and the clipboard last changed, for `ai text`
+    systemd.user.services.ai-selection-watch = {
+      Unit = {
+        Description = "Note when the selection and the clipboard change";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
+      };
+      Service = {
+        ExecStart = pkgs.writeShellScript "ai-selection-watch" ''
+          mkdir -p "$XDG_RUNTIME_DIR/ai"
+          cd "$XDG_RUNTIME_DIR/ai"
+          ${pkgs.wl-clipboard}/bin/wl-paste --primary --watch ${pkgs.coreutils}/bin/touch primary &
+          ${pkgs.wl-clipboard}/bin/wl-paste --watch ${pkgs.coreutils}/bin/touch clipboard &
+          wait -n
+        '';
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
 
     # Daily, and at the next login when the laptop was off or asleep
     systemd.user.services.ai-journal-review = mkIf cfg.journalReview.enable {
