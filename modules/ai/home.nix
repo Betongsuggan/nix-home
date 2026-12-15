@@ -471,8 +471,8 @@ let
             (.arguments // {}) as $given | $spec.parameters as $parameters
             | if ([ $given | keys[] ] - [ $parameters | keys[] ] | length) > 0 then error("unknown argument") else . end
             | if any($parameters | to_entries[];
-                     ($given[.key] | type) != "string"
-                     or (.value.enum != null and (.value.enum | index($given[.key])) == null))
+                     $given[.key] as $value | ($value | type) != "string"
+                     or (.value.enum != null and (.value.enum | index([ $value ])) == null))
               then error("argument missing or not allowed") else . end
             | $spec.command[]
             | reduce ($parameters | keys[]) as $key (.; split("{" + $key + "}") | join($given[$key]))
