@@ -389,7 +389,13 @@ let
           ;;
         pick)
           data=$(fresh_rows)
-          menu=$(jq -r '.[] | "\(.glyph)  \(.display)   \(.project)   \(.label)"' <<<"$data")
+          # The launcher shows plain lines in a proportional font: the state
+          # is told from the name by a dot in the border's colour and by case
+          menu=$(jq -r '.[]
+            | { waiting: "🟠", idle: "🟢", busy: "⚪" }[.state] as $dot
+            | (if .state == "waiting" then "WAITING: \(.label)"
+               elif .state == "idle" then "YOUR TURN" else "WORKING" end) as $state
+            | "\($dot)  \(.display)   —   \($state)   ·   \(.project)"' <<<"$data")
           choice=$(printf '%s\n' "$menu" "+ New task" "Show the agents workspace" | sed '/^$/d' | pick_agent) || exit 0
           case "$choice" in
             "") ;;

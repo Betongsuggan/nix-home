@@ -21,7 +21,7 @@ my.agents = {
 
 | Keys | Action |
 |---|---|
-| Mod+I | the inbox: every agent (waiting first), `+ New task`, `Show the agents workspace`; Enter focuses the agent's window |
+| Mod+I | the inbox: every agent (waiting first) as `🟠 cloud-41 — WAITING: input needed · cloud` (🟢 `YOUR TURN`, ⚪ `WORKING`; the dot has the border's colour), `+ New task`, `Show the agents workspace`; Enter focuses the agent's window |
 | Mod+Shift+I | jump to the agent that has waited longest (then the ones whose turn it is), skipping the focused window, so repeating it walks the queue |
 | Mod+Ctrl+I | show/hide the special workspace `agents` |
 
