@@ -82,7 +82,7 @@ Screenshots are saved to `~/Pictures/Screenshots` (`my.window-manager.screenshot
 | Mod+O, D, E, C, U, Z, M, A, Shift+A | launcher: apps, web search, symbols, clipboard, wifi, bluetooth, monitors, audio out/in |
 | Mod+G | fleet dashboard (`modules/fleet-status`; users with `my.fleet-status.dashboard`) |
 | Mod+I, Mod+Shift+I | agents inbox, jump to the next waiting agent (`modules/agents`; users with `my.agents`) |
-| Hyprland only: Mod+Ctrl+I | show/hide the special workspace `agents`, where `agents new` starts sessions |
+| Mod+Ctrl+I | show/hide the special workspace `agents`, where `agents new` starts sessions (`agents workspace`) |
 | Mod+Shift+S | send the clipboard to a tailnet device (`modules/taildrop`; users with `my.taildrop`) |
 | Hyprland only: Mod+R, Mod+Ctrl+C | cycle column widths, center column |
 | Hyprland, sway: Left Shift + Right Shift | toggle Colemak ↔ QWERTY (`grp:shifts_toggle`) |

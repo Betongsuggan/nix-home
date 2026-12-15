@@ -21,9 +21,9 @@ my.agents = {
 
 | Keys | Action |
 |---|---|
-| Mod+I | the inbox: every agent (waiting first) as `🟠 cloud-41 — WAITING: input needed · cloud` (🟢 `YOUR TURN`, ⚪ `WORKING`; the dot has the border's colour), `+ New task`, `Show the agents workspace`; Enter focuses the agent's window |
+| Mod+I | the inbox: every agent (waiting first) as `🟠 cloud-41 — WAITING: input needed · cloud` (🟢 `YOUR TURN`, ⚪ `WORKING`; the dot has the border's colour), `+ New task`, and `Show the agents workspace` when it holds a session; Enter focuses the agent's window |
 | Mod+Shift+I | jump to the agent that has waited longest (then the ones whose turn it is), skipping the focused window, so repeating it walks the queue |
-| Mod+Ctrl+I | show/hide the special workspace `agents` |
+| Mod+Ctrl+I | show/hide the special workspace `agents` (`agents workspace`); with no session there it stays closed and says so, as an empty special workspace only dims the screen and takes the focus |
 
 The Mod+W popup and the swaync panel (Mod+Shift+N, under the date) show the summary, e.g. `1 waiting · 3 your turn · 2 working`.
 
@@ -48,6 +48,7 @@ The Mod+W popup and the swaync panel (Mod+Shift+N, under the date) show the summ
 | `pick`, `next` | The Mod+I and Mod+Shift+I actions |
 | `focus <session id or name>` | Focus the session's window |
 | `new` | The task launcher (below) |
+| `workspace` | The Mod+Ctrl+I action |
 | `sync` | What the watcher runs: titles, border tags and notifications brought in line with the sessions |
 
 States: `●` waiting (Claude Code's `waiting`: a permission prompt or a question), `○` your turn (`idle`: it finished and waits for the next prompt), `◌` working (anything else).

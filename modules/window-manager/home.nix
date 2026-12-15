@@ -600,8 +600,14 @@ in
           ]
         else
           null;
-      "Mod+Ctrl+I".hyprland =
-        if config.my.agents.enable then "togglespecialworkspace, agents" else null;
+      "Mod+Ctrl+I".spawn =
+        if config.my.agents.enable then
+          [
+            (getExe config.my.agents.package)
+            "workspace"
+          ]
+        else
+          null;
       # Send the clipboard to a tailnet device (modules/taildrop)
       "Mod+Shift+S".spawn =
         if config.my.taildrop.enable then [ (getExe config.my.taildrop.package) ] else null;

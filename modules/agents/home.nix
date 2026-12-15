@@ -186,6 +186,22 @@ let
         hyprctl dispatch focuswindow "address:$addr" >/dev/null
       }
 
+      # Windows on the special workspace `agents`
+      hidden_count() {
+        hyprctl -j clients | jq '[ .[] | select(.workspace.name == "special:agents") ] | length'
+      }
+
+      # Show or hide the agents workspace. An empty special workspace only
+      # dims the screen and takes the focus away, so it is never shown empty
+      toggle_workspace() {
+        if hyprctl -j monitors | jq -e 'any(.[]; .specialWorkspace.name == "special:agents")' >/dev/null \
+          || [ "$(hidden_count)" -gt 0 ]; then
+          hyprctl dispatch togglespecialworkspace agents >/dev/null
+        else
+          message "No sessions on the agents workspace"
+        fi
+      }
+
       close_card() {
         local id
         [ -f "$runtime/card-$1" ] || return 0
@@ -380,6 +396,9 @@ let
           fi
           focus_row "$row"
           ;;
+        workspace)
+          toggle_workspace
+          ;;
         next)
           # The longest-waiting agent that is not already in front; then the
           # ones whose turn it is
@@ -397,11 +416,13 @@ let
             | (if .state == "waiting" then "WAITING: \(.label)"
                elif .state == "idle" then "YOUR TURN" else "WORKING" end) as $state
             | "\($dot)  \(.display)   —   \($state)   ·   \(.project)"' <<<"$data")
-          choice=$(printf '%s\n' "$menu" "+ New task" "Show the agents workspace" | sed '/^$/d' | pick_agent) || exit 0
+          workspace=""
+          if [ "$(hidden_count)" -gt 0 ]; then workspace="Show the agents workspace"; fi
+          choice=$(printf '%s\n' "$menu" "+ New task" "$workspace" | sed '/^$/d' | pick_agent) || exit 0
           case "$choice" in
             "") ;;
             "+ New task") new ;;
-            "Show the agents workspace") hyprctl dispatch togglespecialworkspace agents >/dev/null ;;
+            "Show the agents workspace") toggle_workspace ;;
             *)
               index=$(grep -nxF -- "$choice" <<<"$menu" | head -n 1 | cut -d : -f 1) || exit 0
               focus_row "$(jq -c ".[$((index - 1))]" <<<"$data")"
@@ -418,7 +439,7 @@ let
             | while read -r session; do close_card "$session"; done
           ;;
         *)
-          echo "usage: agents [list [--json] | summary | pick | next | focus <session> | new | sync]" >&2
+          echo "usage: agents [list [--json] | summary | pick | next | focus <session> | workspace | new | sync]" >&2
           exit 64
           ;;
       esac
