@@ -87,6 +87,13 @@ let
       icon = "utilities-terminal";
       urgency = "normal";
     };
+    # Answers and notices from the `ai` command (modules/ai)
+    ai = {
+      appName = "AI";
+      icon = "dialog-information";
+      urgency = "low";
+      timeout = 6000;
+    };
   };
 
   # Helper to build dunst command

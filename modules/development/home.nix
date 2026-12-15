@@ -7,9 +7,9 @@
 with lib;
 let
   cfg = config.my.development;
-  # Tailnet-only HTTPS vhost on controller fronting the wake-proxy → Ollama
-  # on home-desktop. See modules/ai-server/SPEC.md.
-  ollamaBase = "https://llm.rydback.net";
+  # Ollama on the AI server (`my.ai.home.llmUrl`, modules/ai): a tailnet-only
+  # HTTPS vhost on controller fronting the wake-proxy. See modules/ai-server/SPEC.md.
+  ollamaBase = config.my.ai.home.llmUrl;
   # Claude Code plugin hooks are node scripts guarded by `command -v node ||
   # exit 0`, so without node they silently do nothing. Suffixed, so a
   # project's own node (dev shell, node.enable) still wins

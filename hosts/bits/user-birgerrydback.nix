@@ -99,6 +99,13 @@
     };
   };
 
+  # One door to a model (modules/ai): the home AI server for the laptop's own
+  # tooling, Claude for whatever comes out of a work checkout
+  my.ai = {
+    enable = true;
+    workPaths = [ "${config.home.homeDirectory}/Development" ];
+  };
+
   #sops-secrets = {
   #  enable = true;
   #  secretsFile = "${inputs.nix-vault}/secrets/bits.yaml";

@@ -62,6 +62,7 @@ my.notifications = {
   | time | Time | clock | low | time | 5s |
   | recording | Recording | media-record | normal | recording | 3s |
   | agents | Agents | utilities-terminal | normal | none (one card per session, see `modules/agents`) | urgency default |
+  | ai | AI | dialog-information | low | none | 6s |
 
 - `actions = { key = "Label"; }` adds buttons (`notify-send -A`, `dunstify -A`): the command then blocks until the notification closes and prints the chosen key; `printId = true` prints the notification id first, for closing it later (`CloseNotification`). Used by `modules/agents`.
 - The `progress` argument (0-100) renders a progress bar (dunst `int:value` hint), used by volume, brightness, and battery.
