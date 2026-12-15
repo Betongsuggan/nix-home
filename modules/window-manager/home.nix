@@ -581,6 +581,27 @@ in
           [ (getExe config.my.fleet-status.dashboard.package) ]
         else
           null;
+      # Agent sessions (modules/agents), for the users that have them: the
+      # inbox, the next agent that waits, and the workspace `agents new`
+      # starts them on
+      "Mod+I".spawn =
+        if config.my.agents.enable then
+          [
+            (getExe config.my.agents.package)
+            "pick"
+          ]
+        else
+          null;
+      "Mod+Shift+I".spawn =
+        if config.my.agents.enable then
+          [
+            (getExe config.my.agents.package)
+            "next"
+          ]
+        else
+          null;
+      "Mod+Ctrl+I".hyprland =
+        if config.my.agents.enable then "togglespecialworkspace, agents" else null;
       # Send the clipboard to a tailnet device (modules/taildrop)
       "Mod+Shift+S".spawn =
         if config.my.taildrop.enable then [ (getExe config.my.taildrop.package) ] else null;

@@ -81,6 +81,12 @@ let
       replaceTag = "recording";
       timeout = 3000;
     };
+    # One card per agent session (modules/agents closes and re-sends them)
+    agents = {
+      appName = "Agents";
+      icon = "utilities-terminal";
+      urgency = "normal";
+    };
   };
 
   # Helper to build dunst command
@@ -95,12 +101,17 @@ let
       timeout ? null,
       replaceTag ? null,
       progress ? null,
+      actions ? { },
+      printId ? false,
     }:
     let
       urgencyFlag = "-u ${urgency}";
       iconFlag = optionalString (icon != null) "-i ${icon}";
       appNameFlag = optionalString (appName != null) "-a \"${appName}\"";
       timeoutFlag = optionalString (timeout != null) "-t ${toString timeout}";
+      actionFlags = concatStringsSep " " (
+        optional printId "-p" ++ mapAttrsToList (key: label: "-A \"${key},${label}\"") actions
+      );
 
       # Build hint flags: -h key:value
       hintFlags = concatStringsSep " " (mapAttrsToList (k: v: "-h ${k}:${toString v}") hints);
@@ -115,7 +126,7 @@ let
       bodyArg = optionalString (body != "") "\"${body}\"";
 
     in
-    "${pkgs.dunst}/bin/dunstify ${urgencyFlag} ${iconFlag} ${appNameFlag} ${timeoutFlag} ${hintFlags} ${stackTagFlag} ${progressFlag} ${summaryArg} ${bodyArg}";
+    "${pkgs.dunst}/bin/dunstify ${urgencyFlag} ${iconFlag} ${appNameFlag} ${timeoutFlag}${optionalString (actionFlags != "") " ${actionFlags}"} ${hintFlags} ${stackTagFlag} ${progressFlag} ${summaryArg} ${bodyArg}";
 
   # Helper to build mako/notify-send command
   buildNotifySendCmd =
@@ -129,12 +140,19 @@ let
       hints ? { },
       replaceTag ? null, # notify-send doesn't support this natively
       progress ? null,
+      actions ? { },
+      printId ? false,
     }:
     let
       urgencyFlag = "-u ${urgency}";
       iconFlag = optionalString (icon != null) "-i ${icon}";
       appNameFlag = optionalString (appName != null) "-a \"${appName}\"";
       timeoutFlag = optionalString (timeout != null) "-t ${toString timeout}";
+      # With actions the command blocks until the notification is closed and
+      # prints the chosen key (after the id, with printId)
+      actionFlags = concatStringsSep " " (
+        optional printId "-p" ++ mapAttrsToList (key: label: "-A \"${key}=${label}\"") actions
+      );
 
       hintFlags = concatStringsSep " " (mapAttrsToList (k: v: "-h ${k}:${toString v}") hints);
 
@@ -144,7 +162,7 @@ let
       bodyArg = optionalString (body != "") "\"${body}\"";
 
     in
-    "${pkgs.libnotify}/bin/notify-send ${urgencyFlag} ${iconFlag} ${appNameFlag} ${timeoutFlag} ${hintFlags} ${progressFlag} ${summaryArg} ${bodyArg}";
+    "${pkgs.libnotify}/bin/notify-send ${urgencyFlag} ${iconFlag} ${appNameFlag} ${timeoutFlag}${optionalString (actionFlags != "") " ${actionFlags}"} ${hintFlags} ${progressFlag} ${summaryArg} ${bodyArg}";
 
   # swaync replaces a notification carrying the same synchronous hint
   buildSwayncCmd =
@@ -303,6 +321,10 @@ in
             hints = {};             # extra backend-specific hints
             timeout = 5000;         # milliseconds
             replaceTag = "battery"; # tag for replacing notifications (dunst)
+            actions.focus = "Focus"; # buttons: the command then blocks until
+                                    # the notification closes and prints the
+                                    # chosen key
+            printId = true;         # print the notification's id first
           }
 
         Returns a shell command string.

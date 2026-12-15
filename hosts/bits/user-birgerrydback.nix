@@ -84,6 +84,21 @@
   # `birger` Nextcloud account (app password from the vault). See modules/deck/SPEC.md
   my.deck.enable = true;
 
+  # The Claude Code sessions as part of the desktop: Mod+I inbox, window
+  # titles and border colours per state, `agents new` (modules/agents)
+  my.agents = {
+    enable = true;
+    projects = {
+      nix-home = {
+        path = "${config.home.homeDirectory}/nix-home";
+        deckBoard = "nix-home";
+      };
+      # Tracked outside Deck
+      cloud.path = "${config.home.homeDirectory}/Development/cloud";
+      web.path = "${config.home.homeDirectory}/Development/web";
+    };
+  };
+
   #sops-secrets = {
   #  enable = true;
   #  secretsFile = "${inputs.nix-vault}/secrets/bits.yaml";

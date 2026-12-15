@@ -68,7 +68,7 @@ my.controls = {
 | utils.time | bool | true | Enable time notifications |
 | utils.battery | bool | true | Enable battery notifications |
 | utils.system | bool | true | Enable system resource notifications |
-| utils.workspaces | bool | true | Enable workspace notifications |
+| utils.workspaces | bool | true | Enable workspace notifications (Mod+W); with `my.agents` the popup ends with the agents summary |
 | utils.autoScreenRotation | bool | false | Rotate the built-in panel (`my.window-manager.touchOutput`, default eDP-1) with the accelerometer while in tablet mode, on Hyprland or niri. A `tablet-mode-watch` user service follows the switch via libinput and starts/stops `auto-screen-rotation`; the user is added to the `input` group for that. |
 
 ## Notes

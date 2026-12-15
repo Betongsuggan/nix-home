@@ -170,7 +170,13 @@ let
     pkgs.writeShellScriptBin "workspace-notifier" ''
       #!/usr/bin/env bash
       ${workspaceCommands.${config.my.controls.windowManager}}
-      ${notifyWorkspace}
+      ${
+        # "2 waiting · 3 working" (modules/agents)
+        optionalString config.my.agents.enable ''
+          agents=$(${getExe config.my.agents.package} summary 2>/dev/null)
+          [ -n "$agents" ] && notification+=$'\n'"Agents: $agents"
+        ''
+      }${notifyWorkspace}
     ''
   );
 

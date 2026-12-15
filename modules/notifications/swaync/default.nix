@@ -10,6 +10,7 @@ with lib;
 let
   cfg = config.my.notifications;
   controls = config.my.controls;
+  agents = config.my.agents;
   swaync = config.services.swaync.package;
   client = "${swaync}/bin/swaync-client";
   c = config.lib.stylix.colors;
@@ -26,7 +27,9 @@ let
     ${getExe pkgs.jq} \
       --arg time "$(${pkgs.coreutils}/bin/date +%H:%M)" \
       --arg date "$(${pkgs.coreutils}/bin/date '+%A %-d %B')" \
-      '.["widget-config"]["label#clock"].text = $time | .["widget-config"]["label#date"].text = $date' \
+      --arg agents "${optionalString agents.enable "$(${getExe agents.package} summary 2>/dev/null)"}" \
+      '.["widget-config"]["label#clock"].text = $time | .["widget-config"]["label#date"].text = $date
+       | if .["widget-config"]["label#agents"] then .["widget-config"]["label#agents"].text = (if $agents == "" then "No agents running" else $agents end) else . end' \
       ${config.xdg.configFile."swaync/config.json".source} >"$dir/config.json.tmp"
     ${pkgs.coreutils}/bin/mv "$dir/config.json.tmp" "$dir/config.json"
   '';
@@ -134,8 +137,10 @@ in
         widgets = [
           "label#clock"
           "label#date"
-          "buttons-grid"
         ]
+        # "2 waiting · 3 working" (modules/agents)
+        ++ optional agents.enable "label#agents"
+        ++ [ "buttons-grid" ]
         ++ optional hasVolume "volume"
         ++ optional (backlight != null) "backlight"
         ++ [
@@ -144,7 +149,13 @@ in
           "title"
           "notifications"
         ];
-        widget-config = {
+        widget-config = optionalAttrs agents.enable {
+          "label#agents" = {
+            text = "";
+            max-lines = 1;
+          };
+        }
+        // {
           # Filled in by swaync-panel when the panel opens
           "label#clock" = {
             text = "--:--";
@@ -287,6 +298,12 @@ in
         .widget-label.date > label {
           font-size: 1.05rem;
           color: #${c.base04};
+          margin: 0 8px 4px;
+        }
+        .widget-label#agents > label,
+        .widget-label.agents > label {
+          font-size: 0.95rem;
+          color: #${c.base09};
           margin: 0 8px 4px;
         }
         .widget-buttons-grid {

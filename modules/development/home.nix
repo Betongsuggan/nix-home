@@ -35,6 +35,14 @@ in
       '';
     };
 
+    claudeCode = mkOption {
+      type = types.package;
+      internal = true;
+      readOnly = true;
+      default = claude-code;
+      description = "The installed Claude Code, for modules that run `claude` (modules/agents).";
+    };
+
     python.enable = mkEnableOption "Python toolchain";
     node.enable = mkEnableOption "Node.js toolchain";
     go.enable = mkEnableOption "Go toolchain";
