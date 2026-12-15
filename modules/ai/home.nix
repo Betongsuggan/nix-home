@@ -396,7 +396,9 @@ let
           ask --stream "''${args[@]}" <"$job/input" | tee "$job/answer" || ok=false
         fi
         if [ "$ok" = true ] && [ -f "$job/copy" ]; then
-          wl-copy --trim-newline <"$job/answer"
+          # Away from this terminal: wl-copy stays behind to serve the
+          # clipboard, and a window is not closed while its terminal is open
+          setsid wl-copy --trim-newline <"$job/answer" >/dev/null 2>&1
           clear
           {
             printf '\033[2m%s: copied to the clipboard. q closes.\033[0m\n\n' "$(cat "$job/copy")"
