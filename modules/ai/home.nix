@@ -323,8 +323,18 @@ let
           | curl -sS --fail-with-body --connect-timeout 30 --max-time 300 \
               -H 'Content-Type: application/json' -d @- -o "$file" \
               ${escapeShellArg "${cfg.home.voiceUrl}/v1/audio/speech"}
-        pw-play "$file"
-        rm -f "$file"
+        pw-play "$file" &
+        echo $! >"$runtime/speaking"
+        wait $! || true
+        rm -f "$file" "$runtime/speaking"
+      }
+
+      speaking() { [ -f "$runtime/speaking" ] && kill -0 "$(cat "$runtime/speaking")" 2>/dev/null; }
+
+      # quiet: stop what is being read aloud
+      quiet() {
+        if speaking; then kill "$(cat "$runtime/speaking")"; fi
+        rm -f "$runtime/speaking"
       }
 
       pick_text() { ${dmenu "What to do with the text on the first line"}; }
@@ -441,6 +451,7 @@ let
           fi
           label=$(
             {
+              if speaking; then echo "Stop reading aloud"; fi
               if [ "$source" = primary ]; then echo "Selected: $(preview <<<"$input")"; else echo "Copied: $(preview <<<"$input")"; fi
               jq -r '.[].label' ${textTools}
               if [ -n "''${other//[[:space:]]/}" ] && [ "$other" != "$input" ]; then
@@ -451,6 +462,7 @@ let
           case "$label" in
             "Use the clipboard instead: "*) source=clipboard ;;
             "Use the selection instead: "*) source=primary ;;
+            "Stop reading aloud") quiet; return ;;
             *)
               tool=$(jq -ce --arg label "$label" 'map(select(.label == $label))[0] // empty' ${textTools}) || continue
               run_tool "$tool" "$input"
@@ -782,13 +794,14 @@ let
         changes) changes ;;
         run) shift; run "$@" ;;
         explain) explain ;;
+        quiet) quiet ;;
         review) review "''${2:-}" ;;
         _window) show "''${2:?}" ;;
         _act) act "''${2:?}" ;;
         _failed) failed "''${2:?}" ;;
         *)
           echo "usage: ai ask [--from PATH] [--system TEXT] [--schema FILE] [--image FILE] [--model NAME] [--stream] [--notify] [PROMPT...]" >&2
-          echo "       ai transcribe FILE | speak | backend PATH | box | text | screen [IMAGE]" >&2
+          echo "       ai transcribe FILE | speak | quiet | backend PATH | box | text | screen [IMAGE]" >&2
           echo "       ai why [UNIT] | changes | run CMD... | explain | review [--dry-run]" >&2
           exit 64
           ;;
@@ -966,6 +979,13 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
 
+    my.ai.actions.stop_reading = {
+      description = "Stop reading aloud (be quiet)";
+      command = [
+        "ai"
+        "quiet"
+      ];
+    };
     my.ai.actions.explain_failures = {
       description = "Explain what is failing on this machine (failed services, errors in the journal)";
       command = [

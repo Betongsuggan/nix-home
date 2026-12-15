@@ -31,7 +31,7 @@ ai backend ~/nix-home                                # prints home
 | Keys | Tool |
 |---|---|
 | Mod+Y | `ai box`: one prompt in the launcher (the last ten prompts are listed for reuse). The model either answers, in the answer window, or runs one of the declared actions |
-| Mod+X | `ai text`: a menu for the text you selected or copied, whichever happened last (the menu's first line shows the text; a last line switches to the other one): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification naming the tool and showing the result), explain (answer window), read aloud |
+| Mod+X | `ai text`: a menu for the text you selected or copied, whichever happened last (the menu's first line shows the text; a last line switches to the other one): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification naming the tool and showing the result), explain (answer window), read aloud. While something is being read, the menu starts with `Stop reading aloud` |
 | Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard). `ai screen FILE` does the same with an image file |
 
 The **answer window** is a floating terminal (900×600, centred, on Hyprland; an ordinary terminal window elsewhere) titled `AI`: the answer streams in, then is shown as rendered Markdown in a pager; `q` closes it.
@@ -64,7 +64,7 @@ my.ai.actions.speaker_voicing = {
 
 The actions are handed to the model as tools. When it calls one, `ai` runs it only if the name is declared, every argument is a declared parameter, none is missing, and an `enum` parameter has one of its values; anything else ends in a "Not done" notification. A parameter without `enum` accepts any text, as one argument. The command's output is shown in a notification, or in the answer window when it is long.
 
-Declared today: `lock_screen`, `explain_failures` (`ai why`) and `system_changes` (`ai changes`) (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
+Declared today: `lock_screen`, `stop_reading` (`ai quiet`), `explain_failures` (`ai why`) and `system_changes` (`ai changes`) (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
 
 ## The system explains itself (home backend)
 
@@ -89,6 +89,7 @@ rebuild [switch|boot|test]  # `ai run nh os switch`
 | `ask [options] [PROMPT...]` | The prompt (arguments, then anything piped in) to a model; the answer on stdout |
 | `transcribe FILE` | Speech-to-text (speaches) |
 | `speak` | Text on stdin to speech (speaches), played with `pw-play` |
+| `quiet` | Stop what is being read aloud |
 | `backend PATH` | `home` or `claude` for that path |
 | `box`, `text`, `screen [IMAGE]` | The Mod+Y, Mod+X and Mod+Shift+Y tools |
 | `why [UNIT]`, `changes`, `run CMD...`, `explain`, `review [--dry-run]` | The system explains itself, see below |
