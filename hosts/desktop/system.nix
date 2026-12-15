@@ -116,6 +116,8 @@
       "list-sessions"
     ];
   };
+  # The screens and audio outputs of the session on screen, as two more tools
+  my.modes.enable = true;
 
   my.game-streaming.server = {
     enable = true;
