@@ -139,11 +139,17 @@ let
       output = mkOption {
         type = types.enum [
           "clipboard"
+          "notification"
           "window"
           "speech"
         ];
         default = "clipboard";
-        description = "Where the answer goes: the clipboard, a floating terminal, or the speakers";
+        description = ''
+          Where the answer goes. `clipboard`: text to paste, on the clipboard and
+          shown in the answer window; `notification`: on the clipboard with only a
+          notification; `window`: something to read, rendered in the answer
+          window; `speech`: the speakers
+        '';
       };
     };
   };
@@ -360,12 +366,15 @@ let
       }
 
       # window [ask arguments]: the answer in the answer window, streamed,
-      # then rendered as Markdown in a pager. Stdin is the material
+      # then rendered as Markdown in a pager. Stdin is the material.
+      # With `copy` set (to the tool's label) the answer is text to paste: it
+      # is put on the clipboard and shown as it is
       window() {
         local job
         job=$(mktemp -d "$runtime/job-XXXXXX")
         cat >"$job/input"
         printf '%s\0' "$@" >"$job/args"
+        if [ -n "''${copy:-}" ]; then echo "$copy" >"$job/copy"; fi
         open_window "$job"
       }
 
@@ -386,7 +395,14 @@ let
           mapfile -d "" args <"$job/args"
           ask --stream "''${args[@]}" <"$job/input" | tee "$job/answer" || ok=false
         fi
-        if [ "$ok" = true ]; then
+        if [ "$ok" = true ] && [ -f "$job/copy" ]; then
+          wl-copy --trim-newline <"$job/answer"
+          clear
+          {
+            printf '\033[2m%s: copied to the clipboard. q closes.\033[0m\n\n' "$(cat "$job/copy")"
+            cat "$job/answer"
+          } | less -Rc
+        elif [ "$ok" = true ]; then
           clear
           CLICOLOR_FORCE=1 glow --style ${glowStyle} --width "$(($(stty size | cut -d ' ' -f 2) - 2))" "$job/answer" | less -Rc
         else
@@ -408,8 +424,12 @@ let
         elif [ -n "$prompt" ]; then
           args=(--system "$prompt")
         fi
+        label=$(jq -r .label <<<"$tool")
         if [ "$output" = window ]; then
           window "''${args[@]}" <<<"$input"
+          return
+        elif [ "$output" = clipboard ] && [ -n "$prompt" ]; then
+          copy=$label window "''${args[@]}" <<<"$input"
           return
         fi
         if [ -z "$prompt" ]; then
@@ -420,7 +440,6 @@ let
         if [ "$output" = speech ]; then
           speak <<<"$result"
         else
-          label=$(jq -r .label <<<"$tool")
           wl-copy -- "$result"
           ${notify {
             summary = "Copied: $label";

@@ -31,8 +31,8 @@ ai backend ~/nix-home                                # prints home
 | Keys | Tool |
 |---|---|
 | Mod+Y | `ai box`: one prompt in the launcher (the last ten prompts are listed for reuse). The model either answers, in the answer window, or runs one of the declared actions |
-| Mod+X | `ai text`: a menu for the text you selected or copied, whichever happened last (the menu's first line shows the text; a last line switches to the other one): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification naming the tool and showing the result), explain (answer window), read aloud. While something is being read, the menu starts with `Stop reading aloud` |
-| Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard). `ai screen FILE` does the same with an image file |
+| Mod+X | `ai text`: a menu for the text you selected or copied, whichever happened last (the menu's first line shows the text; a last line switches to the other one): fix spelling and grammar, translate to English or Swedish, shorten (the result is put on the clipboard and shown in the answer window, as plain text with a line saying it was copied), explain (answer window), read aloud. While something is being read, the menu starts with `Stop reading aloud` |
+| Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard and answer window). `ai screen FILE` does the same with an image file |
 
 The **answer window** is a floating terminal (900×600, centred, on Hyprland; an ordinary terminal window elsewhere) titled `AI`: the answer streams in, then is shown as rendered Markdown in a pager; `q` closes it.
 
@@ -44,7 +44,7 @@ The menus are options, so a host can add its own or change a default field:
 my.ai.textTools.formal = {
   label = "Make it formal";
   prompt = "Rewrite the text in a formal register. Answer with the text only.";
-  # output = "clipboard" (default) | "window" | "speech"
+  # output = "clipboard" (default: copied and shown) | "notification" (copied, only a notification) | "window" | "speech"
 };
 my.ai.textTools.english.label = "To English";
 ```
