@@ -28,3 +28,4 @@ my.taildrop.enable = false;
 - Incoming files go through `dir/.incoming` before they are handled, so each file is processed once even if it has the same name as an older one.
 - Only copied files, PNG images and text are sent from the clipboard. Other clipboard types are sent as text.
 - Taildrop sends regular files only: a copied folder is refused with a notification, and nothing is sent.
+- With `my.ai`, the box (Mod+Y) can do this too: "send what I copied to my phone" runs `taildrop-send` (action `taildrop_clipboard`, `modules/ai`).

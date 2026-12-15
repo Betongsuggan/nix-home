@@ -331,5 +331,16 @@ in
 
   config = mkIf cfg.enable {
     home.packages = [ deck ];
+
+    # "Show my nix-home board" in the ai box (modules/ai)
+    my.ai.actions.deck_board = {
+      description = "Show the cards of one of my Deck boards (the project tracker)";
+      command = [
+        (getExe deck)
+        "board"
+        "{board}"
+      ];
+      parameters.board.description = "The board's title, e.g. nix-home, Projects, Inbox";
+    };
   };
 }

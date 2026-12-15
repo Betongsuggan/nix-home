@@ -76,3 +76,4 @@ To rotate: revoke the device in Nextcloud, repeat the steps with a new app passw
 - **Comments** go through the OCS endpoint (`/ocs/v2.php/apps/deck/api/v1.0/cards/<id>/comments`), the rest through `/index.php/apps/deck/api/v1.0`.
 - **`done` vs. the Done stack.** `deck done` stamps the card's done time (strikethrough in the UI, hidden from Upcoming); it does not move it. The convention on these boards is `deck move <id> Done` for a finished project card and `deck done` for a checklist-style card.
 - **Claude Code.** `.claude/skills/deck/SKILL.md` carries the board conventions; `.claude/settings.json` allows `Bash(deck:*)` so updates don't prompt.
+- With `my.ai`, the box (Mod+Y) can show a board: "show my nix-home board" runs `deck board <title>` (action `deck_board`, `modules/ai`).

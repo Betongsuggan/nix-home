@@ -32,6 +32,74 @@ let
   textTools = pkgs.writeText "ai-text-tools.json" (builtins.toJSON (attrValues cfg.textTools));
   screenTools = pkgs.writeText "ai-screen-tools.json" (builtins.toJSON (attrValues cfg.screenTools));
 
+  # The actions the box may run, and the same list as Ollama tools
+  actions = pkgs.writeText "ai-actions.json" (builtins.toJSON cfg.actions);
+  tools = pkgs.writeText "ai-tools.json" (
+    builtins.toJSON (
+      mapAttrsToList (name: action: {
+        type = "function";
+        function = {
+          inherit name;
+          inherit (action) description;
+          parameters = {
+            type = "object";
+            properties = mapAttrs (
+              _: parameter:
+              { type = "string"; }
+              // optionalAttrs (parameter.description != "") { inherit (parameter) description; }
+              // optionalAttrs (parameter.enum != null) { inherit (parameter) enum; }
+            ) action.parameters;
+            required = attrNames action.parameters;
+          };
+        };
+      }) cfg.actions
+    )
+  );
+
+  actionType = types.submodule {
+    options = {
+      description = mkOption {
+        type = types.str;
+        description = "What the action does, for the model to match a request against and for the notification";
+      };
+      command = mkOption {
+        type = types.listOf types.str;
+        description = "The program and its arguments; `{name}` in an argument is replaced by that parameter's value. Run directly, without a shell";
+      };
+      parameters = mkOption {
+        default = { };
+        description = "Values the model has to supply, all required";
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              description = mkOption {
+                type = types.str;
+                default = "";
+                description = "What the value means";
+              };
+              enum = mkOption {
+                type = types.nullOr (types.listOf types.str);
+                default = null;
+                description = "The allowed values; null accepts any text";
+              };
+            };
+          }
+        );
+      };
+      confirm = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Ask before running";
+      };
+    };
+  };
+
+  boxPrompt = ''
+    You are the assistant built into this person's Linux desktop (NixOS, Hyprland, nushell).
+    When the request is one of the available actions, call it. Never call an action that was not asked for.
+    Otherwise answer the question yourself, briefly and to the point, in Markdown.
+  '';
+
   toolType = types.submodule {
     options = {
       label = mkOption {
@@ -69,6 +137,7 @@ let
         jq
         pipewire
         findutils
+        gawk
         glow
         less
         wl-clipboard
@@ -80,6 +149,9 @@ let
     text = ''
       runtime="''${XDG_RUNTIME_DIR:-/tmp}/ai"
       mkdir -p "$runtime"
+      state="''${XDG_STATE_HOME:-$HOME/.local/state}/ai"
+      history="$state/box-history"
+      mkdir -p "$state"
       self=$(realpath "$0")
 
       die() {
@@ -232,27 +304,44 @@ let
         jq -ce --arg label "$label" 'map(select(.label == $label))[0] // empty' "$1"
       }
 
-      # window [ask arguments]: the answer in a floating terminal, streamed,
+      # The answer window: a floating terminal running `_window` on a job
+      open_window() {
+        ${
+          if hyprland then
+            ''hyprctl dispatch exec "[float on; size 900 600; center on] ${config.my.terminal.execCommand} $self _window $1" >/dev/null''
+          else
+            ''${config.my.terminal.execCommand} "$self" _window "$1" &''
+        }
+      }
+
+      # window [ask arguments]: the answer in the answer window, streamed,
       # then rendered as Markdown in a pager. Stdin is the material
       window() {
         local job
         job=$(mktemp -d "$runtime/job-XXXXXX")
         cat >"$job/input"
         printf '%s\0' "$@" >"$job/args"
-        ${
-          if hyprland then
-            ''hyprctl dispatch exec "[float on; size 900 600; center on] ${config.my.terminal.execCommand} $self _window $job" >/dev/null''
-          else
-            ''${config.my.terminal.execCommand} "$self" _window "$job" &''
-        }
+        open_window "$job"
       }
 
       # What the floating terminal runs
       show() {
-        local job=$1 args=()
-        mapfile -d "" args <"$job/args"
+        local job=$1 ok=true args=()
         printf '\033]2;AI\007'
-        if ask --stream "''${args[@]}" <"$job/input" | tee "$job/answer"; then
+        if [ -f "$job/plain" ]; then
+          less -c "$job/answer"
+          rm -rf "$job"
+          return
+        fi
+        if [ -f "$job/pid" ]; then
+          # The box is still writing the answer: follow it until it is done
+          tail --pid="$(cat "$job/pid")" -f -c +1 "$job/stream" || ok=false
+          cp "$job/stream" "$job/answer"
+        else
+          mapfile -d "" args <"$job/args"
+          ask --stream "''${args[@]}" <"$job/input" | tee "$job/answer" || ok=false
+        fi
+        if [ "$ok" = true ]; then
           clear
           CLICOLOR_FORCE=1 glow --style ${glowStyle} --width "$(($(stty size | cut -d ' ' -f 2) - 2))" "$job/answer" | less -Rc
         else
@@ -322,14 +411,107 @@ let
         run_tool "$tool" "" "$file"
       }
 
+      pick_box() { ${dmenu "Ask, or say what the desktop should do"}; }
+      pick_confirm() { ${dmenu "Run this action?"}; }
+
+      # Text in the answer window, as it is
+      window_text() {
+        local job
+        job=$(mktemp -d "$runtime/job-XXXXXX")
+        cat >"$job/answer"
+        touch "$job/plain"
+        open_window "$job"
+      }
+
+      # act <tool call>: run a declared action. The name must be declared and
+      # every argument must be one of its parameters (and of its enum)
+      act() {
+        local call=$1 name spec description line out status argv=()
+        name=$(jq -r '.name // ""' <<<"$call")
+        spec=$(jq -c --arg name "$name" '.[$name] // empty' ${actions})
+        if [ -z "$spec" ]; then
+          ${notify { summary = "Not done"; body = "The model asked for an action that does not exist: $name"; }}
+          return 1
+        fi
+        description=$(jq -r '.description' <<<"$spec")
+        if ! out=$(jq -r --argjson spec "$spec" '
+            (.arguments // {}) as $given | $spec.parameters as $parameters
+            | if ([ $given | keys[] ] - [ $parameters | keys[] ] | length) > 0 then error("unknown argument") else . end
+            | if any($parameters | to_entries[];
+                     ($given[.key] | type) != "string"
+                     or (.value.enum != null and (.value.enum | index($given[.key])) == null))
+              then error("argument missing or not allowed") else . end
+            | $spec.command[]
+            | reduce ($parameters | keys[]) as $key (.; split("{" + $key + "}") | join($given[$key]))
+            | @base64' <<<"$call" 2>/dev/null); then
+          ${notify { summary = "Not done"; body = "$description: the model gave arguments that are not allowed"; }}
+          return 1
+        fi
+        while IFS= read -r line; do argv+=("$(base64 -d <<<"$line")"); done <<<"$out"
+        if [ "$(jq -r '.confirm' <<<"$spec")" = true ]; then
+          [ "$(printf 'Yes: %s\nNo\n' "$description" | pick_confirm)" != No ] || return 0
+        fi
+        status=0
+        out=$("''${argv[@]}" 2>&1) || status=$?
+        if [ "$status" -ne 0 ]; then
+          ${notify { summary = "Failed: $description"; body = "\${out:0:300}"; urgency = "normal"; }}
+        elif [ "''${#out}" -gt 300 ] || [ "$(wc -l <<<"$out")" -gt 6 ]; then
+          window_text <<<"$out"
+        else
+          ${notify { summary = "$description"; body = "\${out:-Done}"; }}
+        fi
+      }
+
+      # The box: one prompt. The model either calls an action or answers; an
+      # answer is streamed into the answer window
+      box() {
+        local prompt job body line call chunk opened=false
+        prompt=$(pick_box < <(tac "$history" 2>/dev/null | awk '!seen[$0]++' | head -n 10)) || return 0
+        [ -n "''${prompt//[[:space:]]/}" ] || return 0
+        printf '%s\n' "$prompt" >>"$history"
+        job=$(mktemp -d "$runtime/job-XXXXXX")
+        body=$(jq -n --arg model ${escapeShellArg cfg.home.model} --arg system ${escapeShellArg boxPrompt} \
+          --arg prompt "$prompt" --arg now "$(date '+%A %-d %B %Y, %H:%M')" --slurpfile tools ${tools} \
+          '{ model: $model, stream: true, think: false, tools: $tools[0],
+             messages: [ { role: "system", content: ($system + "Now: " + $now) }, { role: "user", content: $prompt } ] }')
+        wake_notice
+        while IFS= read -r line; do
+          call=$(jq -c '.message.tool_calls[0].function // empty' <<<"$line" 2>/dev/null || true)
+          if [ -n "$call" ]; then
+            rm -rf "$job"
+            act "$call"
+            return
+          fi
+          # x keeps a trailing newline through the command substitution
+          chunk=$(jq -rj '.message.content // empty' <<<"$line" 2>/dev/null || true; echo x)
+          chunk=''${chunk%x}
+          [ -n "$chunk" ] || continue
+          printf '%s' "$chunk" >>"$job/stream"
+          if [ "$opened" = false ]; then
+            opened=true
+            cleanup
+            echo $$ >"$job/pid"
+            open_window "$job"
+          fi
+        done < <(curl -sS --no-buffer --connect-timeout 30 --max-time 600 \
+          -H 'Content-Type: application/json' -d "$body" ${escapeShellArg "${cfg.home.llmUrl}/api/chat"})
+        if [ "$opened" = false ]; then
+          rm -rf "$job"
+          ${notify { summary = "No answer from the AI server"; body = "It may be asleep or off the tailnet"; }}
+          return 1
+        fi
+      }
+
       case "''${1:-}" in
         ask) shift; ask "$@" ;;
         transcribe) transcribe "''${2:-}" ;;
         speak)echo "       ai transcribe FILE | speak | backend PATH | text | screen [IMAGE]" >&2;;
         backend) backend_for "''${2:?ai backend PATH}" ;;
+        box) box ;;
         text) text ;;
         screen) screen "''${2:-}" ;;
         _window) show "''${2:?}" ;;
+        _act) act "''${2:?}" ;;
         *)
           echo "usage: ai ask [--from PATH] [--system TEXT] [--schema FILE] [--image FILE] [--model NAME] [--stream] [--notify] [PROMPT...]" >&2
           echo "       ai transcribe FILE | speak | backend PATH" >&2
@@ -398,6 +580,16 @@ in
       description = "Claude model for the small jobs that come out of a work path";
     };
 
+    actions = mkOption {
+      type = types.attrsOf actionType;
+      default = { };
+      description = ''
+        What `ai box` (Mod+Y) may do on the desktop, named `like_this`. The
+        model picks an action and its arguments; `ai` runs it only when the
+        name is declared here and every argument is one of its parameters
+      '';
+    };
+
     textTools = mkOption {
       type = types.attrsOf toolType;
       description = "The menu of `ai text` (Mod+X): what can be done with the selected text. The defaults can be overridden per field";
@@ -425,6 +617,14 @@ in
     ];
 
     home.packages = [ ai ];
+
+    my.ai.actions.lock_screen = {
+      description = "Lock the screen";
+      command = [
+        "${pkgs.systemd}/bin/loginctl"
+        "lock-session"
+      ];
+    };
 
     my.ai.textTools = mapAttrs (_: mapAttrs (_: mkDefault)) {
       fix = {

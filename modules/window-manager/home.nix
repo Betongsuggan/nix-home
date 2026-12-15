@@ -608,7 +608,16 @@ in
           ]
         else
           null;
-      # Tools of the home AI on the selection and on a screen region (modules/ai)
+      # The home AI (modules/ai): ask-and-act box, tools on the selection and
+      # on a screen region
+      "Mod+Y".spawn =
+        if config.my.ai.enable then
+          [
+            (getExe config.my.ai.package)
+            "box"
+          ]
+        else
+          null;
       "Mod+X".spawn =
         if config.my.ai.enable then
           [

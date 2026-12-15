@@ -584,6 +584,24 @@ in
     home.packages = [ agents ];
 
     # A waiting agent's window is orange and a finished one green, focused or
+    # In the ai box (modules/ai): "what are my agents doing", "start a new agent task"
+    my.ai.actions = {
+      agents_status = {
+        description = "List the running Claude Code agent sessions and their state";
+        command = [
+          (getExe agents)
+          "list"
+        ];
+      };
+      new_agent_task = {
+        description = "Start a new Claude Code agent task (opens the task picker)";
+        command = [
+          (getExe agents)
+          "new"
+        ];
+      };
+    };
+
     # not; a working one keeps the normal border
     my.window-manager.hyprland.windowRules = [
       "border_color ${rgb colors.orange} ${rgb colors.orange}, match:tag agent-waiting"

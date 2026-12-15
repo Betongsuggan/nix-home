@@ -30,6 +30,7 @@ ai backend ~/nix-home                                # prints home
 
 | Keys | Tool |
 |---|---|
+| Mod+Y | `ai box`: one prompt in the launcher (the last ten prompts are listed for reuse). The model either answers, in the answer window, or runs one of the declared actions |
 | Mod+X | `ai text`: a menu for the selected text (what is highlighted, else the clipboard): fix spelling and grammar, translate to English or Swedish, shorten (result on the clipboard, with a notification), explain (answer window), read aloud |
 | Mod+Shift+Y | `ai screen`: drag a region, then explain it (answer window) or copy its text (clipboard). `ai screen FILE` does the same with an image file |
 
@@ -48,6 +49,23 @@ my.ai.textTools.formal = {
 my.ai.textTools.english.label = "To English";
 ```
 
+### Actions
+
+What the box may do is declared in Nix, by the module that owns the command:
+
+```nix
+my.ai.actions.speaker_voicing = {
+  description = "Change how the laptop speakers sound";   # the model matches requests against this
+  command = [ "speaker-tuning" "{voicing}" ];             # run directly, no shell
+  parameters.voicing.enum = [ "balanced" "detailed" "warm" "off" ];
+  # confirm = true;   asks in the launcher before running
+};
+```
+
+The actions are handed to the model as tools. When it calls one, `ai` runs it only if the name is declared, every argument is a declared parameter, none is missing, and an `enum` parameter has one of its values; anything else ends in a "Not done" notification. A parameter without `enum` accepts any text, as one argument. The command's output is shown in a notification, or in the answer window when it is long.
+
+Declared today: `lock_screen` (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
+
 ## The `ai` command
 
 | Verb | Does |
@@ -56,7 +74,7 @@ my.ai.textTools.english.label = "To English";
 | `transcribe FILE` | Speech-to-text (speaches) |
 | `speak` | Text on stdin to speech (speaches), played with `pw-play` |
 | `backend PATH` | `home` or `claude` for that path |
-| `text`, `screen [IMAGE]` | The Mod+X and Mod+Shift+Y tools |
+| `box`, `text`, `screen [IMAGE]` | The Mod+Y, Mod+X and Mod+Shift+Y tools |
 
 `ask` options:
 
@@ -82,6 +100,7 @@ my.ai.textTools.english.label = "To English";
 | home.visionModel | str | `home.model` | Model for `--image` |
 | home.sttModel / ttsModel / ttsVoice | str | as `my.ai-server.voice` | speaches models and voice |
 | claude.model | str | `haiku` | Claude model for the small jobs out of a work path |
+| actions.\<name\> | `{ description; command; parameters ? { }; confirm ? false; }` | `{ }` plus what modules declare | What the box may run, see Actions |
 | textTools.\<name\>, screenTools.\<name\> | `{ label; prompt ? null; output ? "clipboard"; }` | see above | The menus of `ai text` and `ai screen`. `prompt = null` hands the text on unchanged (read aloud) |
 | package | package (read-only) | | The `ai` command |
 
@@ -89,5 +108,6 @@ my.ai.textTools.english.label = "To English";
 
 - **The wall is about `--from`.** A tool that acts on what the user explicitly hands it (a selection, a screenshot) passes no `--from` and uses the home backend; a feature that reads something by itself (a session transcript, a checkout) must pass the path it reads from.
 - **The AI server sleeps.** The first request wakes it through controller's wake-proxy (up to a minute), then the model loads (about 8 s for `qwen3.5:9b`, measured 2026-12-15); a warm answer starts within a second. Requests wait 30 s for the connection.
+- **The model is small.** `qwen3.5:9b` picks actions reliably (tested 2026-12-15) but gets facts and arithmetic wrong now and then; the box is for quick questions and desktop actions, not for work that has to be right.
 - **Speech-to-text is slow**: 17 s for a two-second clip with the server warm (CPU container, 2026-12-15). Fine for voice notes, not for dictation.
 - The claude backend runs with no tools, no MCP servers and no session persistence, in `$XDG_RUNTIME_DIR/ai`; a call takes about 3 s. While it runs, Claude Code lists it as a session in that directory, which `modules/agents` must ignore.

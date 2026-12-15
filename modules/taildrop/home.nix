@@ -170,6 +170,12 @@ in
     # Mod+Shift+S sends the clipboard (modules/window-manager keymap)
     home.packages = [ send ];
 
+    # "Send what I copied to my phone" in the ai box (modules/ai)
+    my.ai.actions.taildrop_clipboard = {
+      description = "Send the clipboard to another of my devices (phone, other computer)";
+      command = [ (getExe send) ];
+    };
+
     systemd.user.services.taildrop-receive = {
       Unit = {
         Description = "Receive Taildrop files and clipboards";

@@ -104,6 +104,20 @@
   my.ai = {
     enable = true;
     workPaths = [ "${config.home.homeDirectory}/Development" ];
+    # The Framework speaker tuning (my.audio.speakerTuning, system side)
+    actions.speaker_voicing = {
+      description = "Change how the laptop speakers sound (the speaker tuning's voicing), or turn the tuning off";
+      command = [
+        "speaker-tuning"
+        "{voicing}"
+      ];
+      parameters.voicing.enum = [
+        "balanced"
+        "detailed"
+        "warm"
+        "off"
+      ];
+    };
   };
 
   #sops-secrets = {
