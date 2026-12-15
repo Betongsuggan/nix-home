@@ -104,6 +104,12 @@
   my.ai = {
     enable = true;
     workPaths = [ "${config.home.homeDirectory}/Development" ];
+    # New journal errors become cards on the nix-home board
+    journalReview = {
+      enable = true;
+      board = "nix-home";
+      stack = "To do";
+    };
     # The Framework speaker tuning (my.audio.speakerTuning, system side)
     actions.speaker_voicing = {
       description = "Change how the laptop speakers sound (the speaker tuning's voicing), or turn the tuning off";

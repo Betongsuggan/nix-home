@@ -100,6 +100,31 @@ let
     Otherwise answer the question yourself, briefly and to the point, in Markdown.
   '';
 
+  whyPrompt = ''
+    You are looking at a NixOS machine (systemd; its configuration is a Nix flake, so fixes are made there and not with imperative commands).
+    From the material, say what is wrong, the most likely cause, and what to try first. Only use what the material shows; say so when it is not enough to tell.
+    Be brief. Use Markdown.
+  '';
+
+  runPrompt = ''
+    A command failed on a NixOS machine. From the end of its output, say what failed, the most likely cause, and what to try first.
+    Quote the one or two lines that show the error. Only use what the output shows; say so when it is not enough to tell.
+    Be brief. Use Markdown.
+  '';
+
+  changesPrompt = ''
+    This is the package difference between the previous and the current NixOS generation (nvd).
+    Summarise it in a few lines: the notable upgrades with their versions (kernel, desktop, browsers, drivers first), what was added or removed, and the size change.
+    Only use what the list shows. Do not describe what a version contains.
+  '';
+
+  reviewPrompt = ''
+    These are the errors a NixOS laptop logged (count, source, message), with numbers replaced by N.
+    Group them into problems, one per source. For each: a short title, a two-sentence explanation of what it means and what to check, and a severity:
+    "noise" for messages known to be harmless, "low" for cosmetic ones, "medium" for something that degrades the machine, "high" for data loss, failing hardware or a broken service.
+    Leave out sources you cannot say anything about. Only use what the lines show.
+  '';
+
   toolType = types.submodule {
     options = {
       label = mkOption {
@@ -143,7 +168,13 @@ let
         wl-clipboard
         grim
         slurp
+        gnused
+        gnugrep
+        util-linux
+        systemd
+        nvd
       ])
+      ++ optional cfg.journalReview.enable config.my.deck.package
       ++ optional hyprland pkgs.hyprland
       ++ optional config.my.development.enable config.my.development.claudeCode;
     text = ''
@@ -153,6 +184,8 @@ let
       history="$state/box-history"
       mkdir -p "$state"
       self=$(realpath "$0")
+      # Actions that are verbs of this command name it as `ai`
+      PATH="$(dirname "$self"):$PATH"
 
       die() {
         echo "ai: $*" >&2
@@ -502,22 +535,243 @@ let
         fi
       }
 
+      # Error-priority journal lines as "count<TAB>source<TAB>message", numbers
+      # and ids folded so repeats of one message count together; at most six
+      # messages per source. The arguments select the period (journalctl)
+      journal_errors() {
+        journalctl -p err -o json --no-pager "$@" 2>/dev/null \
+          | jq -r '[ (._SYSTEMD_USER_UNIT // ._SYSTEMD_UNIT // .SYSLOG_IDENTIFIER // "unknown"),
+                     (.MESSAGE | tostring | gsub("[\\t\\n]"; " ") | .[0:300]) ] | @tsv' \
+          | sed -E 's/[0-9a-f]{8,}|[0-9]+/N/g' | sort | uniq -c | sort -rn \
+          | awk '{ count = $1; sub(/^ *[0-9]+ /, ""); split($0, field, "\t")
+                   if (seen[field[1]]++ < 6) print count "\t" $0 }'
+      }
+
+      failed_units() { systemctl "$1" --failed --no-legend --plain | awk '{ print $1 }'; }
+
+      # What systemd and the journal say about one unit
+      unit_report() {
+        local scope=$1 unit=$2
+        echo "## $unit (''${scope#--} unit): systemctl status"
+        systemctl "$scope" status --no-pager --lines 0 -- "$unit" 2>&1 || true
+        echo "## $unit: last journal lines"
+        journalctl "$scope" -u "$unit" -b -n 40 --no-pager -o cat 2>&1 | cut -c 1-400 || true
+      }
+
+      # why [unit]: what is wrong with the unit, or with the system (failed
+      # units, else the errors logged since boot)
+      why() {
+        local unit=''${1:-} scope report="" args=()
+        if [ -n "$unit" ]; then
+          scope=--system
+          if systemctl --user cat -- "$unit" >/dev/null 2>&1; then scope=--user; fi
+          report=$(unit_report "$scope" "$unit")
+        else
+          for scope in --system --user; do
+            while IFS= read -r unit; do
+              [ -n "$unit" ] || continue
+              report+=$(unit_report "$scope" "$unit")$'\n'
+            done < <(failed_units "$scope")
+          done
+          if [ -z "$report" ]; then
+            report=$(journal_errors -b | head -n 60)
+            if [ -z "$report" ]; then
+              echo "No failed units and no errors in the journal since boot."
+              return
+            fi
+            report="No unit has failed. Errors in the journal since boot (count, source, message):"$'\n'"$report"
+          fi
+        fi
+        if [ -t 1 ]; then args+=(--stream); fi
+        ask "''${args[@]}" --system ${escapeShellArg whyPrompt} <<<"$report"
+      }
+
+      # changes: what the newest system generation changed, from nvd
+      changes() {
+        local generations=() diff args=()
+        mapfile -t generations < <(find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' | sort -V | tail -n 2)
+        [ "''${#generations[@]}" -eq 2 ] || die "changes: fewer than two system generations"
+        diff=$(nvd --color never diff "''${generations[@]}")
+        printf '%s\n\n' "$diff"
+        if [ -t 1 ]; then args+=(--stream); fi
+        ask "''${args[@]}" --system ${escapeShellArg changesPrompt} <<<"$diff"
+      }
+
+      # A kept run as material: its output without terminal control sequences
+      # and redraws (the last copy of a repeated line stays), and the builder
+      # log nix points at
+      run_material() {
+        local dir=$1 derivation
+        echo "Command: $(cat "$dir/command"), exit status $(cat "$dir/status")"
+        echo "## End of its output"
+        sed -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b\][^\x07]*\x07//g; s/\r/\n/g' "$dir/log" \
+          | grep -av '^[[:space:]]*$' | tac | awk '!seen[$0]++' | head -n 120 | tac | cut -c 1-400
+        derivation=$(grep -aoE "nix log /nix/store/[^' ]+\.drv" "$dir/log" | tail -n 1 | cut -d ' ' -f 3 || true)
+        if [ -n "$derivation" ]; then
+          echo "## nix log $derivation"
+          nix log "$derivation" 2>/dev/null | tail -n 40 | cut -c 1-400 || true
+        fi
+      }
+
+      # run CMD...: the command on this terminal; when it fails its output is
+      # kept and a notification offers the explanation
+      run() {
+        [ $# -gt 0 ] || die "run: no command"
+        local dir status=0
+        mkdir -p "$state/runs"
+        dir=$(mktemp -d "$state/runs/$(date +%Y%m%d-%H%M%S)-XXXX")
+        printf '%s' "$*" >"$dir/command"
+        pwd >"$dir/cwd"
+        script -qefc "$(printf '%q ' "$@")" "$dir/log" || status=$?
+        if [ "$status" -eq 0 ]; then
+          rm -rf "$dir"
+          return
+        fi
+        echo "$status" >"$dir/status"
+        # The ten newest failures are kept
+        find "$state/runs" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +11 | xargs -r rm -rf
+        echo "ai: the command failed ($status); 'ai explain' says why" >&2
+        setsid -f "$self" _failed "$dir" >/dev/null 2>&1 || true
+        return "$status"
+      }
+
+      # The notification of a failed run; Explain opens the answer window.
+      # Where the command ran decides the backend: one that failed in a work
+      # path is explained by Claude
+      failed() {
+        local dir=$1 command status key
+        command=$(cut -c 1-60 "$dir/command")
+        status=$(cat "$dir/status")
+        key=$(${
+          notify {
+            summary = "Failed: $command";
+            body = "Exit status $status";
+            urgency = "normal";
+            timeout = 30000;
+            actions.explain = "Explain";
+          }
+        }) || true
+        [ "$key" = explain ] || return 0
+        run_material "$dir" | window --from "$(cat "$dir/cwd")" --system ${escapeShellArg runPrompt}
+      }
+
+      # explain: the newest failed run, here in the terminal
+      explain() {
+        local dir args=()
+        dir=$(find "$state/runs" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -n 1)
+        [ -n "$dir" ] || die "explain: no failed run kept (start the command with 'ai run')"
+        if [ -t 1 ]; then args+=(--stream); fi
+        run_material "$dir" | ask "''${args[@]}" --from "$(cat "$dir/cwd")" --system ${escapeShellArg runPrompt}
+      }
+
+      # review [--dry-run]: what the timer runs. The errors logged since the
+      # last run, judged by the model, the ones worth fixing filed as Deck
+      # cards. The model can only name sources that are in the journal, and
+      # the evidence on a card is the journal's own lines
+      review() {
+        local dry=false now since material sources schema answer source title explanation card count=0
+        local stamp="$state/review-since" filed="$state/review-filed"
+        if [ "''${1:-}" = --dry-run ]; then dry=true; fi
+        now=$(date +%s)
+        since=$(cat "$stamp" 2>/dev/null || echo $((now - 86400)))
+        touch "$filed"
+        # Without the sources that got a card in the last 30 days
+        material=$(
+          {
+            journal_errors --since "@$since"
+            { failed_units --system; failed_units --user; } | awk 'NF { print "1\t" $1 "\tThe unit is in the failed state" }'
+          } | awk -F '\t' -v limit=$((now - 30 * 86400)) '
+                pass == 1 { if ($2 > limit) known[$1] = 1; next }
+                !($2 in known)' pass=1 "$filed" pass=2 - | head -n 120
+        )
+        if [ -z "$material" ]; then
+          echo "Nothing new since $(date -d "@$since" '+%F %H:%M')."
+          [ "$dry" = true ] || echo "$now" >"$stamp"
+          return
+        fi
+        sources=$(cut -f 2 <<<"$material" | sort -u | jq -R . | jq -cs .)
+        schema=$(mktemp "$runtime/review-XXXXXX.json")
+        jq -n --argjson sources "$sources" '{
+          type: "object", required: [ "problems" ],
+          properties: { problems: { type: "array", items: {
+            type: "object", required: [ "source", "title", "explanation", "severity" ],
+            properties: {
+              source: { type: "string", enum: $sources },
+              title: { type: "string" },
+              explanation: { type: "string" },
+              severity: { type: "string", enum: [ "noise", "low", "medium", "high" ] } } } } } }' >"$schema"
+        answer=$(ask --system ${escapeShellArg reviewPrompt} --schema "$schema" <<<"$material") || { rm -f "$schema"; return 1; }
+        rm -f "$schema"
+        while IFS=$'\t' read -r source title explanation; do
+          count=$((count + 1))
+          title="$source: ''${title:0:80}"
+          if [ "$dry" = true ]; then
+            printf 'would file: %s\n  %s\n' "$title" "$explanation"
+            continue
+          fi
+          card=$(
+            {
+              echo "$explanation"
+              echo
+              echo "Filed by the daily journal review on $(uname -n) (modules/ai). The explanation is a small model's reading; the lines below are the journal's own (count, message)."
+              echo
+              echo '```'
+              awk -F '\t' -v source="$source" '$2 == source { print $1 "x  " $3 }' <<<"$material"
+              echo '```'
+            } | deck add ${escapeShellArg cfg.journalReview.board} ${escapeShellArg cfg.journalReview.stack} "$title" -d - \
+                  -l ${escapeShellArg cfg.journalReview.label}
+          ) || return 1
+          printf '%s\t%s\t%s\n' "$source" "$now" "$card" >>"$filed"
+          echo "filed $card: $title"
+        done < <(jq -r --argjson sources "$sources" '
+          [ .problems[] | select(.severity == "medium" or .severity == "high")
+            | select(.title != "" and .explanation != "")
+            | select(.source as $source | $sources | index($source)) ]
+          | unique_by(.source)[]
+          | [ .source, .title, .explanation ] | map(gsub("[\\t\\n]"; " ")) | @tsv' <<<"$answer")
+        [ "$count" -gt 0 ] || echo "Nothing worth a card."
+        if [ "$dry" = false ]; then
+          echo "$now" >"$stamp"
+          if [ "$count" -gt 0 ]; then
+            ${notify {
+              summary = "Journal review";
+              body = "$count new card(s) on ${cfg.journalReview.board}";
+            }}
+          fi
+        fi
+      }
+
       case "''${1:-}" in
         ask) shift; ask "$@" ;;
         transcribe) transcribe "''${2:-}" ;;
-        speak)echo "       ai transcribe FILE | speak | backend PATH | text | screen [IMAGE]" >&2;;
+        speak) speak ;;
         backend) backend_for "''${2:?ai backend PATH}" ;;
         box) box ;;
         text) text ;;
         screen) screen "''${2:-}" ;;
+        why) why "''${2:-}" ;;
+        changes) changes ;;
+        run) shift; run "$@" ;;
+        explain) explain ;;
+        review) review "''${2:-}" ;;
         _window) show "''${2:?}" ;;
         _act) act "''${2:?}" ;;
+        _failed) failed "''${2:?}" ;;
         *)
           echo "usage: ai ask [--from PATH] [--system TEXT] [--schema FILE] [--image FILE] [--model NAME] [--stream] [--notify] [PROMPT...]" >&2
-          echo "       ai transcribe FILE | speak | backend PATH" >&2
+          echo "       ai transcribe FILE | speak | backend PATH | box | text | screen [IMAGE]" >&2
+          echo "       ai why [UNIT] | changes | run CMD... | explain | review [--dry-run]" >&2
           exit 64
           ;;
       esac
+    '';
+  };
+
+  # nh's switch through `ai run`: a failed rebuild offers its explanation
+  rebuild = pkgs.writeShellApplication {
+    name = "rebuild";
+    text = ''
+      exec ${getExe ai} run ${getExe config.programs.nh.package} os "''${1:-switch}" "''${@:2}"
     '';
   };
 in
@@ -590,6 +844,28 @@ in
       '';
     };
 
+    journalReview = {
+      enable = mkEnableOption ''
+        the daily review of the journal: new errors and failed units are judged
+        by the home model and the ones worth fixing become Deck cards
+      '';
+      board = mkOption {
+        type = types.str;
+        example = "nix-home";
+        description = "Deck board the cards are filed on";
+      };
+      stack = mkOption {
+        type = types.str;
+        default = "Backlog";
+        description = "Stack of that board";
+      };
+      label = mkOption {
+        type = types.str;
+        default = "health";
+        description = "Label the cards get; it has to exist on the board (`deck new-label`)";
+      };
+    };
+
     textTools = mkOption {
       type = types.attrsOf toolType;
       description = "The menu of `ai text` (Mod+X): what can be done with the selected text. The defaults can be overridden per field";
@@ -614,9 +890,46 @@ in
         assertion = cfg.workPaths == [ ] || config.my.development.enable;
         message = "my.ai.workPaths sends work content to Claude Code, which my.development installs.";
       }
+      {
+        assertion = !cfg.journalReview.enable || config.my.deck.enable;
+        message = "my.ai.journalReview files its findings with the deck command (my.deck).";
+      }
     ];
 
-    home.packages = [ ai ];
+    home.packages = [ ai ] ++ optional config.programs.nh.enable rebuild;
+
+    # Daily, and at the next login when the laptop was off or asleep
+    systemd.user.services.ai-journal-review = mkIf cfg.journalReview.enable {
+      Unit.Description = "Review the journal's new errors and file the ones worth fixing in Deck";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${getExe ai} review";
+      };
+    };
+    systemd.user.timers.ai-journal-review = mkIf cfg.journalReview.enable {
+      Unit.Description = "Daily journal review";
+      Timer = {
+        OnCalendar = "daily";
+        Persistent = true;
+        RandomizedDelaySec = "10min";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+
+    my.ai.actions.explain_failures = {
+      description = "Explain what is failing on this machine (failed services, errors in the journal)";
+      command = [
+        "ai"
+        "why"
+      ];
+    };
+    my.ai.actions.system_changes = {
+      description = "Show what the last system rebuild changed (package upgrades)";
+      command = [
+        "ai"
+        "changes"
+      ];
+    };
 
     my.ai.actions.lock_screen = {
       description = "Lock the screen";

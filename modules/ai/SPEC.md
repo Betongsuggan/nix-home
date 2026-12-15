@@ -64,7 +64,23 @@ my.ai.actions.speaker_voicing = {
 
 The actions are handed to the model as tools. When it calls one, `ai` runs it only if the name is declared, every argument is a declared parameter, none is missing, and an `enum` parameter has one of its values; anything else ends in a "Not done" notification. A parameter without `enum` accepts any text, as one argument. The command's output is shown in a notification, or in the answer window when it is long.
 
-Declared today: `lock_screen` (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
+Declared today: `lock_screen`, `explain_failures` (`ai why`) and `system_changes` (`ai changes`) (here), `taildrop_clipboard` (`modules/taildrop`), `deck_board` (`modules/deck`), `agents_status` and `new_agent_task` (`modules/agents`), and per host (`speaker_voicing` on bits).
+
+## The system explains itself (home backend)
+
+```
+ai why                      # failed units (system and user) with their status and journal; without any, the errors logged since boot
+ai why bluetooth.service    # one unit
+ai changes                  # nvd diff of the two newest system generations, then a summary
+ai run make test            # the command as usual; when it fails its output is kept
+ai explain                  # why the newest failed run failed
+rebuild [switch|boot|test]  # `ai run nh os switch`
+```
+
+- **`ai run`** runs the command on the terminal through `script`, so it keeps its colours, progress display and password prompt. On success nothing is kept. On failure the output stays in `$XDG_STATE_HOME/ai/runs/` (the ten newest failures) and a notification with an `Explain` button opens the explanation in the answer window; `ai explain` prints it in the terminal. The model gets the last 120 distinct lines and, when nix names one, the end of the failed derivation's `nix log`. The directory the command ran in decides the backend, so a command that failed in a work path is explained by Claude.
+- **`rebuild`** is installed when `programs.nh` is on (`modules/general`).
+- **Journal review** (`journalReview.enable`): the user timer `ai-journal-review` runs `ai review` daily (`Persistent`, so at the next login after a day off). It takes the error-priority journal lines since the last run plus the failed units, folds repeats, and asks the model for one problem per source with a severity; `medium` and `high` become cards (`<source>: <title>`, labelled). The model can only name sources that are in the material, and the evidence on the card is the journal's own lines, not the model's quotation. A source that got a card is left alone for 30 days (`$XDG_STATE_HOME/ai/review-filed`). When the server does not answer, nothing is recorded and the next run covers the same period. `ai review --dry-run` prints what would be filed.
+- The journal is machine-wide and goes to the home server; it holds unit and program messages, not the content of work checkouts.
 
 ## The `ai` command
 
@@ -75,6 +91,7 @@ Declared today: `lock_screen` (here), `taildrop_clipboard` (`modules/taildrop`),
 | `speak` | Text on stdin to speech (speaches), played with `pw-play` |
 | `backend PATH` | `home` or `claude` for that path |
 | `box`, `text`, `screen [IMAGE]` | The Mod+Y, Mod+X and Mod+Shift+Y tools |
+| `why [UNIT]`, `changes`, `run CMD...`, `explain`, `review [--dry-run]` | The system explains itself, see below |
 
 `ask` options:
 
@@ -102,6 +119,10 @@ Declared today: `lock_screen` (here), `taildrop_clipboard` (`modules/taildrop`),
 | claude.model | str | `haiku` | Claude model for the small jobs out of a work path |
 | actions.\<name\> | `{ description; command; parameters ? { }; confirm ? false; }` | `{ }` plus what modules declare | What the box may run, see Actions |
 | textTools.\<name\>, screenTools.\<name\> | `{ label; prompt ? null; output ? "clipboard"; }` | see above | The menus of `ai text` and `ai screen`. `prompt = null` hands the text on unchanged (read aloud) |
+| journalReview.enable | bool | false | The daily journal review; needs `my.deck` |
+| journalReview.board | str | (required) | Deck board the cards are filed on |
+| journalReview.stack | str | `Backlog` | Stack of that board |
+| journalReview.label | str | `health` | Label of the cards; create it once with `deck new-label <board> health 2e7d32` |
 | package | package (read-only) | | The `ai` command |
 
 ## Notes
@@ -109,5 +130,6 @@ Declared today: `lock_screen` (here), `taildrop_clipboard` (`modules/taildrop`),
 - **The wall is about `--from`.** A tool that acts on what the user explicitly hands it (a selection, a screenshot) passes no `--from` and uses the home backend; a feature that reads something by itself (a session transcript, a checkout) must pass the path it reads from.
 - **The AI server sleeps.** The first request wakes it through controller's wake-proxy (up to a minute), then the model loads (about 8 s for `qwen3.5:9b`, measured 2026-12-15); a warm answer starts within a second. Requests wait 30 s for the connection.
 - **The model is small.** `qwen3.5:9b` picks actions reliably (tested 2026-12-15) but gets facts and arithmetic wrong now and then; the box is for quick questions and desktop actions, not for work that has to be right.
+- **Explanations are a first reading, not a diagnosis.** On the tests of 2026-12-15 `ai why` and `ai explain` found the right lines and named the failing thing, but also suggested a unit that does not exist and a cause the log did not support; the journal review judged the same journal differently on two runs. Read the quoted lines, not only the conclusion.
 - **Speech-to-text is slow**: 17 s for a two-second clip with the server warm (CPU container, 2026-12-15). Fine for voice notes, not for dictation.
 - The claude backend runs with no tools, no MCP servers and no session persistence, in `$XDG_RUNTIME_DIR/ai`; a call takes about 3 s. While it runs, Claude Code lists it as a session in that directory, which `modules/agents` must ignore.
