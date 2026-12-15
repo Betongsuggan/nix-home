@@ -84,24 +84,34 @@ let
       # Every session with its state, its window (the first ancestor process
       # that owns a Hyprland window) and the nvim it runs in, most urgent first
       rows() {
-        local sessions clients extra pid p addr nvim previous
+        local sessions clients extra="" pid p addr nvim previous key value
+        local -A owner=()
         sessions=$(claude agents --json 2>/dev/null) || sessions='[]'
         clients=$(hyprctl -j clients 2>/dev/null) || clients='[]'
         previous=$(cat "$runtime/state.json" 2>/dev/null) || previous='{}'
-        extra='{}'
+        # /proc is read with builtins: this runs on every state change
+        while read -r p addr; do
+          owner[$p]=''${owner[$p]:-$addr}
+        done < <(jq -r '.[] | "\(.pid) \(.address)"' <<<"$clients")
         for pid in $(jq -r '.[].pid' <<<"$sessions"); do
           [ -r "/proc/$pid/environ" ] || continue
-          nvim=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^NVIM=//p' | head -n 1)
+          nvim=""
+          while IFS= read -r -d "" value; do
+            if [[ $value == NVIM=* ]]; then nvim=''${value#NVIM=}; fi
+          done <"/proc/$pid/environ"
           addr=""
           p=$pid
           while [ -n "$p" ] && [ "$p" -gt 1 ]; do
-            addr=$(jq -r --argjson p "$p" '[.[] | select(.pid == $p)][0].address // empty' <<<"$clients")
-            [ -n "$addr" ] && break
-            p=$(awk '/^PPid:/ { print $2 }' "/proc/$p/status" 2>/dev/null) || p=""
+            addr=''${owner[$p]:-}
+            if [ -n "$addr" ] || [ ! -r "/proc/$p/status" ]; then break; fi
+            while read -r key value; do
+              if [ "$key" = PPid: ]; then p=$value; fi
+            done <"/proc/$p/status"
           done
-          extra=$(jq -c --arg pid "$pid" --arg addr "$addr" --arg nvim "$nvim" \
-            '.[$pid] = { address: $addr, nvim: $nvim }' <<<"$extra")
+          extra+="$pid"$'\t'"$addr"$'\t'"$nvim"$'\n'
         done
+        extra=$(jq -R -s 'split("\n") | map(select(. != "") | split("\t")
+          | { (.[0]): { address: .[1], nvim: .[2] } }) | add // {}' <<<"$extra")
         jq -n --argjson sessions "$sessions" --argjson clients "$clients" --argjson extra "$extra" \
           --argjson previous "$previous" --argjson tasks "$(tasks_json)" '
           def state: if .status == "waiting" then "waiting" elif .status == "idle" then "idle" else "busy" end;
@@ -419,7 +429,11 @@ let
       mkdir -p "$sessions"
 
       fingerprint() {
-        cat "$sessions"/*.json 2>/dev/null | jq -c '[ .pid, .status, .waitingFor, .name ]' 2>/dev/null | md5sum
+        # Only what sync tells apart: the raw status also flips between busy
+        # and shell on every tool call
+        cat "$sessions"/*.json 2>/dev/null \
+          | jq -c '[ .pid, (.status | if . == "waiting" or . == "idle" then . else "busy" end), .waitingFor, .name ]' 2>/dev/null \
+          | md5sum
       }
       seen() { agents seen "0x''${1#*>>}" || true; }
 
@@ -496,8 +510,8 @@ in
 
     pollInterval = mkOption {
       type = types.ints.positive;
-      default = 60;
-      description = "Seconds between the watcher's unconditional syncs (state changes are picked up at once).";
+      default = 600;
+      description = "Seconds between the watcher's unconditional syncs, the safety net under the change trigger (state changes are picked up at once).";
     };
 
     package = mkOption {

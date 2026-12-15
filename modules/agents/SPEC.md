@@ -36,7 +36,7 @@ The Mod+W popup and the swaync panel (Mod+Shift+N, under the date) show the summ
 | projects.\<name\>.worktree | bool | true | Start each task in its own git worktree (`claude --worktree <task>`, under `.claude/worktrees/`); ignored outside a git repository |
 | projects.\<name\>.deckBoard | null or str | null | Deck board whose cards (every stack but `Done`) are offered as tasks; needs `my.deck` |
 | projects.\<name\>.deckStack | str | "Doing" | Stack a started card moves to, and where a typed title is created |
-| pollInterval | int (s) | 60 | The watcher's unconditional sync; state changes are picked up at once |
+| pollInterval | int (s) | 600 | The watcher's unconditional sync, a safety net; state changes are picked up at once |
 | package | package (read-only) | | The `agents` command |
 
 ## The `agents` command
@@ -58,7 +58,7 @@ States: `●` waiting (Claude Code's `waiting`: a permission prompt or a questio
 - **Title.** A session inside nvim (it has `$NVIM`) gets `titlestring` set through that socket (`nvim --server … --remote-expr`), so the terminal shows `● cloud-41 · input needed` instead of `~/Development/cloud> vim`, in any terminal. Released when the session ends. A session started directly in a terminal keeps the title Claude Code sets itself. With several sessions in one window the most urgent one names and colours it.
 - **Border.** The window is tagged `agent-waiting`, `agent-idle` or `agent-busy` (`hyprctl dispatch tagwindow`), and rules appended to `my.window-manager.hyprland.windowRules` colour by tag from `my.theming.colors`: orange and 2 px for waiting, green for your turn, focused or not; a working agent keeps the normal border.
 - **Notifications** (`agents` category of `my.notifications.send`). One card per session: normal urgency when it starts waiting (the body says for what), low when it goes from working to your turn. None when its window has the focus. The card's action (`Focus`, also the default click; key 1 in the swaync panel) focuses the window. It is closed when the window gets the focus or the agent moves on. No cards on the very first sync of a login.
-- **`agents-watch`** (user service, bound to `hyprland-session.target`) runs `agents sync` when `~/.claude/sessions/*.json` changes (inotify; Claude Code rewrites its per-session file on every state change), debounced by 0.3 s and only when pid, status, waitingFor or name actually differ, plus every `pollInterval` seconds. Those files are internal to Claude Code and serve only as the trigger: if their place or format changes, updates fall back to the poll. It also follows Hyprland's `activewindowv2` events to close the card of the window being looked at.
+- **`agents-watch`** (user service, bound to `hyprland-session.target`) runs `agents sync` when `~/.claude/sessions/*.json` changes (inotify; Claude Code rewrites its per-session file on every state change), debounced by 0.3 s and only when a pid, its state (waiting / idle / busy: the raw status also flips on every tool call), waitingFor or name actually differs, plus every `pollInterval` seconds. Those files are internal to Claude Code and serve only as the trigger: if their place or format changes, updates fall back to the poll. It also follows Hyprland's `activewindowv2` events to close the card of the window being looked at.
 - `claude agents --json` takes about half a second (node starts), so `pick`, `next`, `focus` and `summary` read the watcher's last result (`$XDG_RUNTIME_DIR/agents/rows.json`) while it is younger than `pollInterval` + 30 s.
 
 ## `agents new`
