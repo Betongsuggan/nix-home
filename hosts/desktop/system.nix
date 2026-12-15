@@ -138,6 +138,14 @@
         audio = "alsa_output.pci-0000_09_00.1.hdmi-stereo-extra3";
         user = "gamer";
       };
+      # Back to the declared layout, in whichever session is on screen
+      all = {
+        description = "every screen on, the normal layout; sound and session stay as they are";
+        screens = [
+          "monitor"
+          "tv"
+        ];
+      };
       # Sunshine's own preparation, without waiting for a client to connect
       stream = {
         description = "no physical screen, only the virtual display, for playing over Moonlight from another device";

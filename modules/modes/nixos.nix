@@ -232,7 +232,13 @@ let
         ${concatStrings (
           mapAttrsToList (name: mode: ''
             ${escapeShellArg name})
-              [ "$user" != default ] || user=${escapeShellArg mode.user}
+              [ "$user" != default ] || user=${
+                if mode.user == null then
+                  # Whoever is in front stays there
+                  ''"$(loginctl show-session "$(loginctl show-seat seat0 -p ActiveSession --value)" -p Name --value)"''
+                else
+                  escapeShellArg mode.user
+              }
               allowed=${escapeShellArg (concatStringsSep " " mode.users)}
               ;;
           '') cfg.modes
@@ -313,8 +319,9 @@ let
         description = "The audio output (sink name, as `audio_outputs` reports it) that becomes the default; null leaves it";
       };
       user = mkOption {
-        type = types.enum sessionUsers;
-        description = "Whose session the mode shows unless the caller names one";
+        type = types.nullOr (types.enum sessionUsers);
+        default = null;
+        description = "Whose session the mode shows unless the caller names one; null keeps the session that is on screen";
       };
       users = mkOption {
         type = types.listOf (types.enum sessionUsers);

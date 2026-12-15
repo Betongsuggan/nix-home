@@ -21,7 +21,7 @@ my.modes = {
       description = "the ultrawide monitor at the desk with the desk speakers";
       screens = [ "monitor" ];          # on; the other declared screens go off
       audio = "alsa_output.usb-…";      # sink name from `audio_outputs`
-      user = "betongsuggan";            # whose session, unless the caller names one
+      user = "betongsuggan";            # whose session, unless the caller names one; unset = whoever is on screen
     };
     stream = {
       description = "the virtual display, for Moonlight";
