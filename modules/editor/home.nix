@@ -74,6 +74,22 @@ in
         # The terminal float runs the shell the terminals run, not $SHELL (the
         # login bash); `shell` itself stays POSIX for :! and system()
         plugins.snacks.settings.terminal.shell = lib.mkIf (config.my.shell.command != null) config.my.shell.command;
+        # Same for a bare :terminal (or :te, :term, ...), rewritten as the
+        # command line is accepted; `:terminal cmd` still runs cmd through
+        # `shell`. (An abbreviation can't tell Enter from a space: both reach
+        # it as Ctrl-].)
+        extraConfigLua = lib.mkIf (config.my.shell.command != null) ''
+          vim.api.nvim_create_autocmd("CmdlineLeave", {
+            pattern = ":",
+            desc = "Bare :terminal starts the interactive shell",
+            callback = function()
+              local word = vim.fn.getcmdline():match("^%s*(te%a*)%s*$")
+              if not vim.v.event.abort and word and ("terminal"):sub(1, #word) == word then
+                vim.fn.setcmdline("terminal " .. ${builtins.toJSON config.my.shell.command})
+              end
+            end,
+          })
+        '';
       })
     ];
   };
