@@ -467,6 +467,12 @@ in
     # request that finds it asleep is heard here and wakes it for the next
     # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music
     music.enable = true;
+    # Its addresses and its login-free sources from the declaration; the
+    # first run only reports
+    music.provision = {
+      enable = true;
+      dryRun = true;
+    };
     # "Play some music" plays YouTube Music's mix of what is listened to most
     # By URI: a search for the name finds other people's playlists first
     music.defaultMix = "ytmusic://playlist/RDTMAK5uy_kset8DisdE7LSD4TNjEVvrKRTmG7a56sY";
