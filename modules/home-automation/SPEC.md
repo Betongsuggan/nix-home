@@ -1,14 +1,3 @@
-| provision.agents / assistants | lists | `[ ]` | The language model's agents and the voice assistants; unlike entries, kept equal to the declaration. Declared by `modules/voice-assistant` |
-| provision.dryRun | bool | false | Only report what would change |
-the calendar (CalDAV, password from the vault); the language model's agent (model, instructions, tool sets) and the voice assistants (speech services, agent, language, voice) || provision.entries | list of `{ domain; match; steps; }` | `[ ]` | Integrations that have to be set up; created when missing |
-| provision.createEntries | bool | true | Off: missing entries are only reported |
-| provision.secrets | attrs of files | `{ }` | Secrets that entry steps name with `{ secret = "…"; }` |
-| provision.enable | bool | false | Apply the declaration below after every start || Declared | Not yet (still clicked, in the backup) | Cannot be declared |
-| --- | --- | --- |
-| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases; integrations whose setup is a form: the speech services (Wyoming), the fleet's tools (MCP), the Ollama server, the calendar (CalDAV, password from the vault) | Music Assistant's link (its setup ends in a browser login) and its own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
-| provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
-| provision.exposed / neverExposed | lists of globs | `[ ]` | Entities always / never exposed to the assistant |
-| provision.aliases | attrs of lists | `{ }` | Said names per entity |
 # Home automation
 
 The home's devices and what they do together, on top of the Home Assistant that `modules/voice-assistant` runs. Plan and decisions: Deck, Projects "AI-automated home"; work on the **Home** board.
@@ -32,6 +21,16 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | --- | --- | --- | --- |
 | enable | bool | false | The integrations below in Home Assistant |
 | integrations | list of str | hue, shelly, prusalink, webostv, xiaomi_miio, mobile_app, smhi, nordpool, caldav, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface |
+| provision.enable | bool | false | Apply the declaration below after every start |
+| provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
+| provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
+| provision.exposed / neverExposed | lists of globs | `[ ]` | Entities always / never exposed to the assistant |
+| provision.aliases | attrs of lists | `{ }` | Said names per entity |
+| provision.entries | list of `{ domain; match; steps; }` | `[ ]` | Integrations that have to be set up; created when missing |
+| provision.createEntries | bool | true | Off: missing entries are only reported |
+| provision.secrets | attrs of files | `{ }` | Secrets that entry steps name with `{ secret = "…"; }` |
+| provision.agents / assistants | lists | `[ ]` | The language model's agents and the voice assistants; unlike entries, kept equal to the declaration. Declared by `modules/voice-assistant` |
+| provision.dryRun | bool | false | Only report what would change |
 
 Also installed: the custom integration `adaptive_lighting` (lamps follow the sun).
 
@@ -56,11 +55,13 @@ What it covers today, and what it does not:
 
 | Declared | Not yet (still clicked, in the backup) | Cannot be declared |
 | --- | --- | --- |
-| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases | The speech services and other integrations, the two assistants, the language model's agent and instructions, Music Assistant's own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
+| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases; integrations whose setup is a form: the speech services (Wyoming), the fleet's tools (MCP), the Ollama server, the calendar (CalDAV, password from the vault); the language model's agent (model, instructions, tool sets) and the voice assistants (speech services, agent, language, voice) | Music Assistant's link (its setup ends in a browser login) and its own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
 
 What the declaration does not name is left alone, so exposing something by hand still works; only `neverExposed` overrides a click.
 
 **Entries.** An integration added in the interface is a "config entry". `provision.entries` lists the ones that have to exist: the integration, what tells an entry apart (`match`: fields of its stored data, such as host and port), and the answers to its setup dialogue (`steps`). A missing one is created through that dialogue; an existing one is never changed or removed. Whether one exists is read from Home Assistant's own state file, because the API tells an entry's title but not its data, and two services of one kind share a title; for that the job runs as Home Assistant's user. `modules/voice-assistant` contributes its own entries (speech services, the fleet's tools, `llmUrl`). With `createEntries = false` missing entries are only reported: the way to check a declaration against entries made by hand before it may add anything.
+
+**Agents and assistants.** The language model's conversation agent (model, instructions, which tool sets) and the voice assistants (speech services, agent, language, voice, which one is the default) are the opposite of entries: their settings are the point, so they are kept equal to the declaration on every run, and a change made in the interface is put back. Change them in Nix (`my.voice-assistant.agent`, `languages`). `dryRun = true` prints the differences without applying them, which is how a declaration is first brought in line with a setup made by hand.
 
 ## Which address to give a connection
 

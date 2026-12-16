@@ -1,22 +1,3 @@
-| preferredLanguage | string | `sv` | The language whose assistant is the default |
-| agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / four lines | The language model's conversation agent, applied by the declared setup |
-| languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
-| llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
-| music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
-| music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
-| music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
-| music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
-| music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |
-| music.enable | bool | false | Music Assistant on this host |
-| music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
-| music.providers | list of str | radio, podcasts, YouTube Music, Home Assistant, metadata | Providers whose dependencies are installed |
-| nodes | attrs | `lib.voiceNodes` | Room nodes by name with their LAN `address`; let through to the vhost |
-| speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
-| speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
-| speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
-| sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
-| sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
-| sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
 # Voice assistant
 
 The hub of the home voice assistant: Home Assistant with its Assist pipeline, and speech-to-text (Whisper) and text-to-speech (Piper) running next to it as Wyoming services. Room nodes (ESPHome voice satellites such as the Home Assistant Voice Preview Edition) hear the wake word themselves and stream to Home Assistant; the phone app and the browser can talk to it as well.
@@ -47,6 +28,25 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | domain | string | `assistant.<domain>` | FQDN; tailnet sources only |
 | port | port | 8123 | Loopback port of Home Assistant |
 | languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
+| preferredLanguage | string | `sv` | The language whose assistant is the default |
+| agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / four lines | The language model's conversation agent, applied by the declared setup |
+| languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
+| llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
+| nodes | attrs | `lib.voiceNodes` | Room nodes by name with their LAN `address`; let through to the vhost |
+| speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
+| speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
+| speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
+| sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
+| sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
+| sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
+| music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
+| music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
+| music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
+| music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
+| music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |
+| music.enable | bool | false | Music Assistant on this host |
+| music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
+| music.providers | list of str | radio, podcasts, YouTube Music, Home Assistant, metadata | Providers whose dependencies are installed |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
 ## Adding a room node
