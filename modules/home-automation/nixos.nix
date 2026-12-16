@@ -155,7 +155,12 @@ in
     # After every start of Home Assistant, and when the declaration changes
     systemd.services.ha-provision = mkIf cfg.provision.enable {
       description = "Set up Home Assistant from its declaration";
-      wantedBy = [ "home-assistant.service" ];
+      # With Home Assistant, and by itself when a rebuild adds or changes
+      # it while Home Assistant keeps running
+      wantedBy = [
+        "home-assistant.service"
+        "multi-user.target"
+      ];
       after = [ "home-assistant.service" ];
       partOf = [ "home-assistant.service" ];
       restartTriggers = [ declaration ];
