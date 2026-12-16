@@ -392,6 +392,8 @@ in
     # request that finds it asleep is heard here and wakes it for the next
     # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music
     music.enable = true;
+    # "Play some music" plays YouTube Music's mix of what is listened to most
+    music.defaultMix = "My Supermix";
     # Told by a card when YouTube has broken playback again
     music.playCheck = {
       enable = true;

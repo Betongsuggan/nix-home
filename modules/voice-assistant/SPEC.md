@@ -1,3 +1,4 @@
+| music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
 | music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |
 | music.enable | bool | false | Music Assistant on this host |
@@ -74,6 +75,8 @@ Home Assistant's own play intent finds tracks, albums and artists but no radio s
 
 1. In Music Assistant, per player: Settings → Players → the player → **expose to Home Assistant** (browser players are not passed on by default)
 2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**
+`music.defaultMix` names the playlist that plays, shuffled, for a request that names nothing ("play some music"): the script then offers the kind `mix`. On controller it is YouTube Music's "My Supermix", the mix of what the account listens to most; the name has to match what Music Assistant lists under Playlists.
+
 3. In the Ollama agent's instructions, a line such as: "To play anything, use the Play music tool. After starting or changing music, answer with one word." Without it the spoken reply talks over the music that has already started
 
 ### When YouTube Music stops playing

@@ -216,6 +216,17 @@ in
         };
       };
 
+      defaultMix = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "My Supermix";
+        description = ''
+          The playlist that plays, shuffled, when someone asks for music
+          without saying which ("play some music"): its name as Music
+          Assistant lists it, or its URI. null: no such default.
+        '';
+      };
+
       playCheck = {
         enable = mkEnableOption ''
           a daily check that YouTube Music can still be played, with the
@@ -432,13 +443,17 @@ in
             fields = {
               media = {
                 name = "Media";
-                description = "What to play, as the user said it: the name of a song, album, artist, playlist, radio station or podcast";
-                required = true;
+                description = "What to play, as the user said it: the name of a song, album, artist, playlist, radio station or podcast. Leave empty for `mix`";
+                required = false;
                 selector.text = { };
               };
               media_type = {
                 name = "Media type";
-                description = "The kind of thing asked for. `radio` for a radio station or channel (P1, P3, a station name), `podcast` for a podcast, `artist` when only an artist is named, `track` for a song";
+                description = "The kind of thing asked for. `radio` for a radio station or channel (P1, P3, a station name), `podcast` for a podcast, `artist` when only an artist is named, `track` for a song${
+                  optionalString (
+                    cfg.music.defaultMix != null
+                  ) ", `mix` when the user just wants music and names nothing in particular"
+                }";
                 required = true;
                 selector.select.options = [
                   "track"
@@ -447,7 +462,8 @@ in
                   "playlist"
                   "radio"
                   "podcast"
-                ];
+                ]
+                ++ optional (cfg.music.defaultMix != null) "mix";
               };
               player = {
                 name = "Speaker";
@@ -458,11 +474,17 @@ in
             };
             sequence = [
               {
+                # The household's own mix starts at a random place
+                action = "media_player.shuffle_set";
+                target.entity_id = "{{ player }}";
+                data.shuffle = "{{ media_type == 'mix' }}";
+              }
+              {
                 action = "music_assistant.play_media";
                 target.entity_id = "{{ player }}";
                 data = {
-                  media_id = "{{ media }}";
-                  media_type = "{{ media_type }}";
+                  media_id = "{{ ${builtins.toJSON cfg.music.defaultMix} if media_type == 'mix' else media }}";
+                  media_type = "{{ 'playlist' if media_type == 'mix' else media_type }}";
                 };
               }
             ];
