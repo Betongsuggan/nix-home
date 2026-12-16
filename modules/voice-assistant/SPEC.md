@@ -1,3 +1,4 @@
+| music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |
 | music.enable | bool | false | Music Assistant on this host |
 | music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
 | music.providers | list of str | radio, podcasts, YouTube Music, Home Assistant, metadata | Providers whose dependencies are installed |
@@ -61,6 +62,8 @@ Once, in its interface:
 2. Settings → System → Webserver: **Base URL** = `https://music.<domain>`. On automatic it hands out `http://<LAN address>:8095` in login links, a port that is closed from outside this host. Settings → System → Streams: the published IP address has to be this host's LAN address (the players fetch audio from port 8097, open on the LAN side); automatic picked it correctly here
 3. Settings → Music providers (sources) and Plugins: add **RadioBrowser**, **Podcasts** (iTunes search, or a feed URL), **YouTube Music** (needs a Premium account; an unofficial provider that breaks at times), and **Home Assistant** (under Plugins; URL `https://assistant.<domain>`, long-lived token from the Home Assistant profile page). Use the public name, not loopback: "sign in with Home Assistant" sends the browser to this URL. The Home Assistant provider is what makes the room nodes appear as players
 4. In Home Assistant: Add integration → **Music Assistant** → `http://127.0.0.1:8095`. Its players become media players that the assistant can be asked to play on
+
+**YouTube Music** additionally needs a token server (YouTube's proof-of-origin tokens), which the provider checks at `http://127.0.0.1:4416` before it lets itself be set up. It is not in nixpkgs, so `music.poTokenServer` (on whenever `ytmusic` is among the providers) runs the upstream container image with podman, on loopback, pinned by digest to the version of the yt-dlp plugin in Music Assistant's environment. After a Music Assistant upgrade, check that plugin's version and bump the image with it.
 
 Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.unstable.music-assistant`: nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
 

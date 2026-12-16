@@ -127,6 +127,33 @@ in
         description = "Port the players fetch their audio from (Music Assistant's default); opened on the LAN side for the room nodes.";
       };
 
+      poTokenServer = {
+        enable = mkOption {
+          type = types.bool;
+          default = elem "ytmusic" cfg.music.providers;
+          defaultText = literalExpression ''elem "ytmusic" cfg.music.providers'';
+          description = ''
+            The token server the YouTube Music provider cannot be set up
+            without (bgutil-ytdlp-pot-provider), as a container on loopback.
+            Not packaged in nixpkgs; this is the upstream image.
+          '';
+        };
+
+        image = mkOption {
+          type = types.str;
+          # The version of the yt-dlp plugin in Music Assistant's Python
+          # environment (bgutil-ytdlp-pot-provider 2.0.2); bump them together
+          default = "docker.io/brainicism/bgutil-ytdlp-pot-provider:2.0.2@sha256:d7d34108b76e52c7d3b575fe9e797e4bf41c1b2a08f80c5292eff6f851ce8472";
+          description = "The container image, pinned by digest.";
+        };
+
+        port = mkOption {
+          type = types.port;
+          default = 4416;
+          description = "Loopback port; the provider's default is `http://127.0.0.1:4416`.";
+        };
+      };
+
       providers = mkOption {
         type = types.listOf types.str;
         default = [
@@ -390,6 +417,14 @@ in
       # 26.05's 2.8 does not build (the tests of its dependency gql fail)
       package = pkgs.unstable.music-assistant;
       inherit (cfg.music) providers;
+    };
+
+    virtualisation.oci-containers = mkIf (cfg.music.enable && cfg.music.poTokenServer.enable) {
+      backend = mkDefault "podman";
+      containers.ytmusic-po-token = {
+        inherit (cfg.music.poTokenServer) image;
+        ports = [ "127.0.0.1:${toString cfg.music.poTokenServer.port}:4416" ];
+      };
     };
 
     # On the LAN the name has to lead to this host directly: the public
