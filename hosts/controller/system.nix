@@ -394,10 +394,6 @@ in
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
-      # First run with the entries declared: only report what the job
-      # thinks is missing, so a mismatch with the hand-made entries cannot
-      # create duplicates
-      createEntries = false;
       # The Nextcloud calendar (and, through it, the task lists)
       entries = [
         rec {
