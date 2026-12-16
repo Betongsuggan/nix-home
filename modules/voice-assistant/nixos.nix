@@ -169,7 +169,7 @@ in
           # Swedish fine-tune by the National Library of Sweden: gets a
           # sentence right where stock `base` does not
           sttModel = "KBLab/kb-whisper-base";
-          voice = "sv_SE-nst-medium";
+          voice = "sv_SE-lisa-medium";
           assistant = "Svenska";
           ttsLanguage = "sv_SE";
           sttPort = 10300;
@@ -177,9 +177,9 @@ in
         };
         en = {
           sttModel = "base";
-          voice = "en_GB-alba-medium";
+          voice = "en_US-kristin-medium";
           assistant = "English";
-          ttsLanguage = "en_GB";
+          ttsLanguage = "en_US";
           sttPort = 10301;
           ttsPort = 10201;
         };
@@ -451,11 +451,9 @@ in
           You are a voice assistant for Home Assistant.
           Answer questions about the world truthfully.
           Answer in plain text. Keep it simple and to the point.
-          To play anything, use the Play music tool. After starting or changing music, answer with one word.
-          Always answer in the language the user speaks. Swedish is Swedish, never Norwegian or Danish.
-          Never say that you are playing something unless you have called the Play music tool in this turn.
+          To play anything, use the Play music tool. After starting or changing music, answer with the artist and the title of the song before you start playing anything
         '';
-        description = "The model's instructions: Home Assistant's default three lines, then what this household learned it needs.";
+        description = "The model's instructions: Home Assistant's default three lines, then the household's own.";
       };
     };
 
@@ -665,7 +663,9 @@ in
           };
       settings = {
         inherit language;
-        conversation_language = language;
+        # A language model answers in any language; Home Assistant's own
+        # agent only in the assistant's
+        conversation_language = if cfg.llmUrl == null then language else "*";
         stt_language = language;
         tts_language = l.ttsLanguage;
         tts_voice = l.voice;

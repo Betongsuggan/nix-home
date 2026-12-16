@@ -1,6 +1,6 @@
 | preferredLanguage | string | `sv` | The language whose assistant is the default |
-| agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / six lines | The language model's conversation agent, applied by the declared setup |
-| languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_GB` | The assistant's name and the voice's language |
+| agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / four lines | The language model's conversation agent, applied by the declared setup |
+| languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
 | llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
 | music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
@@ -34,7 +34,7 @@ Then, once, by the operator:
 1. A public A record for `assistant.<domain>` (certificate) and the name in the host's MagicDNS overrides (`hosts/controller/system.nix`, next to `photos`)
 2. Open `https://assistant.<domain>` on the tailnet and create the owner account, **with the operator's Kanidm login name as username** (`birger`) and a password kept in the password manager. Home Assistant insists on a local owner; from then on "Kanidm" on the login page signs in as that same user (see Single sign-on)
 3. Settings → Devices & services → Add integration → **Wyoming Protocol**, four times: `127.0.0.1` with ports 10300 (Swedish speech-to-text), 10200 (Swedish voice), 10301 and 10201 (English)
-4. Settings → Voice assistants → Add assistant: one named "Svenska" (language Swedish, speech-to-text `faster-whisper` on 10300, text-to-speech `piper` on 10200) and one "English" (10301, 10201). Conversation agent: Home Assistant, until the language model is added
+4. Settings → Voice assistants → Add assistant: one named "Svenska" (language Swedish, speech-to-text `faster-whisper` on 10300, text-to-speech `piper` on 10200) and one "English" (10301, 10201); now applied by the declared setup, voices `sv_SE-lisa-medium` and `en_US-kristin-medium`. Conversation agent: Home Assistant, until the language model is added
 5. Try it: the chat icon at the top right, pick the assistant, hold the microphone
 
 Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in this repository. `backupPaths` puts that directory into the host's backup.

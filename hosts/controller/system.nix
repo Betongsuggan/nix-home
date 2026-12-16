@@ -394,9 +394,6 @@ in
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
-      # The assistants and the model's agent are declared now: first run
-      # only reports how the declaration differs from what was clicked
-      dryRun = true;
       # The Nextcloud calendar (and, through it, the task lists)
       entries = [
         rec {
