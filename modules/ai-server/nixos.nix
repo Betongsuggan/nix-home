@@ -178,8 +178,8 @@ in
     gpuStt = {
       enable = mkEnableOption ''
         speech-to-text on the graphics card (whisper.cpp over Vulkan), next
-        to Speaches: one large multilingual model that answers in well under
-        a second, for the voice assistant's speech router'';
+        to Speaches: one large multilingual model that answers in about two
+        seconds, for the voice assistant's speech router'';
 
       port = mkOption {
         type = types.port;

@@ -40,7 +40,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 
 The always-on host can only run a small Whisper model (about 2 s per request, some misheard words). With `speechRouter.enable`, each language's port (10300, 10301) is served by `speech-router` instead, and the local Whisper moves ten ports up (10310, 10311); Home Assistant keeps its entries.
 
-- A request goes to the remote whisper.cpp server when it accepts a connection within 0.4 s: a large model on a graphics card, well under a second per request
+- A request goes to the remote whisper.cpp server when it accepts a connection within 0.4 s: a large model on a graphics card. Measured on desktop (RX 9070 XT, whisper.cpp over Vulkan, large-v3-turbo, 2026-12-16): about 2.2 s per request, nearly all of it the encoder, whatever the quantisation or beam size. So the gain over the local model is accuracy, not speed
 - Otherwise the local Whisper answers, and the `wake` command runs in the background (at most every two minutes), so the next request a little later is heard by the better model
 - A remote that fails mid-request falls back to the local service for that request
 - `journalctl -u speech-router-sv` shows for every request which side heard it, how long it took and the text
