@@ -187,7 +187,13 @@ async def aliases(session, declaration, dry):
         # Kept as it is and added to: the list may hold a placeholder (null)
         # that stands for the entity's own name
         current = entry.get("aliases") or []
-        missing = sorted(set(wanted) - {alias for alias in current if isinstance(alias, str)})
+        named = {alias for alias in current if isinstance(alias, str)}
+        missing = sorted(set(wanted) - named)
+        # Aliases given in the interface are kept; saying so is what lets
+        # them be moved into the declaration
+        undeclared = sorted(named - set(wanted))
+        if undeclared:
+            print(f"aliases of {entity} that are not declared: {', '.join(undeclared)}")
         if missing:
             print(f"aliases of {entity}: + {', '.join(missing)}")
             if not dry:
