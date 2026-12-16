@@ -394,7 +394,10 @@ in
       enable = true;
       # Deliberately small: only what the assistant is meant to use
       exposed = [
-        "calendar.*"
+        # One line per calendar: a new one in Nextcloud stays hidden until
+        # it is named here
+        "calendar.personal"
+        "calendar.contact_birthdays"
         "script.play_music"
         "media_player.web_chrome_on_linux"
       ];
