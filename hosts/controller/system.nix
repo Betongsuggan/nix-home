@@ -386,6 +386,9 @@ in
   # Home Assistant with Whisper and Piper in Swedish and English
   # (modules/voice-assistant/SPEC.md)
   my.voice-assistant.enable = true;
+  # The fleet's tools (desktop modes and the rest) as one MCP server on
+  # loopback, which Home Assistant's MCP integration connects to
+  my.fleet-actions.gateway.enable = true;
 
   # Filtering resolver for the LAN (router hands it out via DHCP, and
   # DNSFilter forces hardcoded-DNS devices through it) and for the tailnet

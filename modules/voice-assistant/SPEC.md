@@ -33,6 +33,10 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
+## The fleet's tools
+
+With `my.fleet-actions.gateway.enable` on the same host, Home Assistant can call the fleet's MCP tools (desktop's modes and the rest). Once, in the UI: Add integration → **Model Context Protocol** → URL `http://127.0.0.1:8765/mcp`. Then in the Ollama conversation agent's settings, tick the new entry next to Assist under "Control Home Assistant". Tools that ask for a confirmation are not offered to it.
+
 ## Single sign-on
 
 Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from nixpkgs' `home-assistant-custom-components`) adds one and is configured from Nix. The module registers the Kanidm client, the admin group and its members itself (`my.sso`).
@@ -55,5 +59,4 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 
 - The language model (Ollama on desktop) and waking desktop at the wake word
 - The speech router that sends listening to desktop's graphics card when it is awake
-- The fleet's tools through an MCP gateway
 - Room nodes (discovery needs mDNS on the LAN), Music Assistant

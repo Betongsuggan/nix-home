@@ -72,6 +72,9 @@ let
   ) others;
 
   client = python "fleet" ./client.py;
+
+  # fleet-gateway: every server the client knows as one MCP server over HTTP
+  gateway = python "fleet-gateway" ./gateway.py;
 in
 {
   options.my.fleet-actions = {
@@ -99,12 +102,41 @@ in
       default = client;
       description = "The `fleet` command: the MCP client for the fleet's servers";
     };
+
+    gateway = {
+      enable = mkEnableOption ''
+        an MCP gateway on this host: the fleet's tools as one MCP server
+        over HTTP on loopback, for clients that cannot start `ssh` themselves
+        (the voice assistant)'';
+
+      port = mkOption {
+        type = types.port;
+        default = 8765;
+        description = "Loopback port; the server is at `/mcp`.";
+      };
+
+      user = mkOption {
+        type = types.str;
+        default = head (
+          attrNames (
+            filterAttrs (user: u: u ? ssh && (selfLib.accounts.${user}.admin or false)) (
+              selfLib.hosts.${host}.users or { }
+            )
+          )
+        );
+        defaultText = literalExpression "the host's admin account with an SSH identity in the registry";
+        description = ''
+          The account the gateway runs as: one whose SSH identity the other
+          hosts' `fleet` accounts accept (an admin identity of this host).
+        '';
+      };
+    };
   };
 
   config = mkMerge [
     # The client where a user has the AI box (modules/ai), which is what
     # calls it; the servers are reached, they do not call
-    (mkIf (selfLib.anyHomeUser config (user: user.my.ai.enable)) {
+    (mkIf (selfLib.anyHomeUser config (user: user.my.ai.enable) || cfg.gateway.enable) {
       environment.systemPackages = [ client ];
       environment.etc."fleet/servers.json".text = builtins.toJSON servers;
     })
@@ -123,6 +155,27 @@ in
         );
       };
       users.groups.fleet = { };
+    })
+
+    # Loopback only and without a login: whoever can reach the port can call
+    # every tool that does not ask for a confirmation
+    (mkIf cfg.gateway.enable {
+      systemd.services.fleet-gateway = {
+        description = "MCP gateway for the fleet's action servers";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+        path = [
+          client
+          pkgs.openssh
+        ];
+        serviceConfig = {
+          ExecStart = "${getExe gateway} --port ${toString cfg.gateway.port}";
+          User = cfg.gateway.user;
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
+      };
     })
   ];
 }
