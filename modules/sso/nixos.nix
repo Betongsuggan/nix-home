@@ -212,7 +212,7 @@ in
       client.enable = true;
       # Pinned major; secret provisioning is what lets passwords and client
       # secrets come from files. Bump when nixpkgs marks the major insecure (EOL)
-      package = pkgs.kanidmWithSecretProvisioning_1_11;
+      package = pkgs.kanidmWithSecretProvisioning_1_12;
 
       server.settings = {
         inherit (cfg) domain;
