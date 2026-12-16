@@ -111,7 +111,7 @@ in
 
       port = mkOption {
         type = types.port;
-        default = 8765;
+        default = 8767;
         description = "Loopback port; the server is at `/mcp`.";
       };
 

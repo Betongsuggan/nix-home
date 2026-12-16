@@ -35,7 +35,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 
 ## The fleet's tools
 
-With `my.fleet-actions.gateway.enable` on the same host, Home Assistant can call the fleet's MCP tools (desktop's modes and the rest). Once, in the UI: Add integration → **Model Context Protocol** → URL `http://127.0.0.1:8765/mcp`. Then in the Ollama conversation agent's settings, tick the new entry next to Assist under "Control Home Assistant". Tools that ask for a confirmation are not offered to it.
+With `my.fleet-actions.gateway.enable` on the same host, Home Assistant can call the fleet's MCP tools (desktop's modes and the rest). Once, in the UI: Add integration → **Model Context Protocol** → URL `http://127.0.0.1:8767/mcp`. Then in the Ollama conversation agent's settings, tick the new entry next to Assist under "Control Home Assistant". Tools that ask for a confirmation are not offered to it.
 
 ## Single sign-on
 

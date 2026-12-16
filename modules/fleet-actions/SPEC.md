@@ -45,7 +45,7 @@ In the AI box the tools appear as `<host>_<tool>` ("On the host desktop: …"), 
 | server | package (read-only) | | `actions-mcp ACTIONS.json NAME`, the MCP server for a set of actions |
 | client | package (read-only) | | `fleet`, the MCP client |
 | gateway.enable | bool | false | The fleet's tools as one MCP server over HTTP on loopback (see Notes) |
-| gateway.port | port | 8765 | Loopback port; the server is at `/mcp` |
+| gateway.port | port | 8767 | Loopback port; the server is at `/mcp` |
 | gateway.user | string | the host's admin account | Account whose SSH identity reaches the other hosts' `fleet` accounts |
 
 ## How it works
@@ -62,5 +62,5 @@ In the AI box the tools appear as `<host>_<tool>` ("On the host desktop: …"), 
 - The admin keys accepted here can also open a full shell on the same host (`lib.sshFrom`). The restricted account is not a defence against the key's holder: it is the narrow, shell-less path that a model's choice travels, so that a wrong choice can only be another declared tool.
 - `confirm` is a hint to the client: the AI box asks in the launcher before calling; `fleet call` on the command line runs at once.
 - A new action reaches the other hosts without rebuilding them: their next refresh lists it.
-- **Gateway** (`my.fleet-actions.gateway.enable`, on controller): `fleet-gateway` serves every tool the `fleet` client knows as one MCP server over streamable HTTP at `http://127.0.0.1:<port>/mcp` (default 8765), for clients that cannot start `ssh` themselves: Home Assistant's MCP integration, so the voice assistant can switch desktop's mode. It calls the `fleet` client for the listing and for each call, so the remembered tool lists and the wake-on-call are the same; it refreshes the lists in the background at most every five minutes. Tools that ask for a confirmation are not offered, since nobody is there to answer. It runs as the host's admin account (`gateway.user`), whose SSH identity the `fleet` accounts accept. Loopback only and without a login: anything that can reach the port can call the tools
+- **Gateway** (`my.fleet-actions.gateway.enable`, on controller): `fleet-gateway` serves every tool the `fleet` client knows as one MCP server over streamable HTTP at `http://127.0.0.1:<port>/mcp` (default 8767), for clients that cannot start `ssh` themselves: Home Assistant's MCP integration, so the voice assistant can switch desktop's mode. It calls the `fleet` client for the listing and for each call, so the remembered tool lists and the wake-on-call are the same; it refreshes the lists in the background at most every five minutes. Tools that ask for a confirmation are not offered, since nobody is there to answer. It runs as the host's admin account (`gateway.user`), whose SSH identity the `fleet` accounts accept. Loopback only and without a login: anything that can reach the port can call the tools
 - Not here yet: the actions in the fleet dashboard (Mod+G), resources (state to read, such as the current mode), the gateway reachable from outside the host (a phone app) with a login.
