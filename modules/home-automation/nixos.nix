@@ -6,6 +6,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 
@@ -13,10 +14,100 @@ with lib;
 
 let
   cfg = config.my.home-automation;
+  operator = inputs.self.lib.operator;
+
+  # ha-provision DECLARATION.json: sets up through Home Assistant's API what
+  # its interface would otherwise be clicked for
+  provision = pkgs.writers.writePython3Bin "ha-provision" {
+    libraries = [ pkgs.python3Packages.aiohttp ];
+    flakeIgnore = [
+      "E501"
+      "W503"
+    ];
+  } (builtins.readFile ./provision.py);
+
+  declaration = pkgs.writeText "ha-provision.json" (
+    builtins.toJSON {
+      url = "http://127.0.0.1:${toString config.my.voice-assistant.port}";
+      owner = {
+        inherit (cfg.provision.owner) name username language;
+        # Handed to the unit as a credential
+        password_file = "/run/credentials/ha-provision.service/owner-password";
+      };
+      expose_new = cfg.provision.exposeNew;
+      exposed = cfg.provision.exposed;
+      never_exposed = cfg.provision.neverExposed;
+      inherit (cfg.provision) aliases;
+    }
+  );
 in
 {
   options.my.home-automation = {
     enable = mkEnableOption "the home's devices and automations in Home Assistant (needs my.voice-assistant on the same host)";
+
+    provision = {
+      enable = mkEnableOption ''
+        setting up Home Assistant from this declaration on every start:
+        `ha-provision` logs in as the owner (and creates that account on an
+        empty instance) and applies what is declared here through the API'';
+
+      owner = {
+        name = mkOption {
+          type = types.str;
+          default = operator.displayName;
+          defaultText = literalExpression "lib.operator.displayName";
+          description = "The owner's display name.";
+        };
+        username = mkOption {
+          type = types.str;
+          default = operator.login;
+          defaultText = literalExpression "lib.operator.login";
+          description = "The owner's local login name; the same as at the identity provider, so that a login through it lands on this account.";
+        };
+        passwordFile = mkOption {
+          type = types.str;
+          default = config.sops.secrets."home-assistant-owner-password".path;
+          defaultText = literalExpression ''config.sops.secrets."home-assistant-owner-password".path'';
+          description = "File with the owner's local password. By default from the vault: `services/home-assistant/owner-password` in the host's secrets file.";
+        };
+        language = mkOption {
+          type = types.str;
+          default = "sv";
+          description = "Interface language given to a newly created owner.";
+        };
+      };
+
+      exposeNew = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Whether Home Assistant hands new lights, switches, players and the like to the assistant by itself. Off: only what is exposed deliberately.";
+      };
+
+      exposed = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [
+          "calendar.*"
+          "script.play_music"
+        ];
+        description = "Entities (ids or globs) the assistant may see and use. They are exposed whenever they exist; what is not listed is left as it is.";
+      };
+
+      neverExposed = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Entities (ids or globs) hidden from the assistant on every start, whatever was clicked. Wins over `exposed`.";
+      };
+
+      aliases = mkOption {
+        type = types.attrsOf (types.listOf types.str);
+        default = { };
+        example = {
+          "media_player.kitchen" = [ "köket" ];
+        };
+        description = "Names people say for an entity, added to the ones it has.";
+      };
+    };
 
     integrations = mkOption {
       type = types.listOf types.str;
@@ -56,6 +147,26 @@ in
         message = "my.home-automation builds on the Home Assistant of my.voice-assistant, which is off on this host";
       }
     ];
+
+    sops.secrets."home-assistant-owner-password" = mkIf cfg.provision.enable {
+      key = "services/home-assistant/owner-password";
+    };
+
+    # After every start of Home Assistant, and when the declaration changes
+    systemd.services.ha-provision = mkIf cfg.provision.enable {
+      description = "Set up Home Assistant from its declaration";
+      wantedBy = [ "home-assistant.service" ];
+      after = [ "home-assistant.service" ];
+      partOf = [ "home-assistant.service" ];
+      restartTriggers = [ declaration ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${getExe provision} ${declaration}";
+        LoadCredential = "owner-password:${cfg.provision.owner.passwordFile}";
+        DynamicUser = true;
+      };
+    };
 
     services.home-assistant = {
       # caldav needs urllib3-future, whose test suite fails in nixpkgs 26.05

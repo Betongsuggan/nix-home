@@ -1,3 +1,8 @@
+| provision.enable | bool | false | Apply the declaration below after every start |
+| provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
+| provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
+| provision.exposed / neverExposed | lists of globs | `[ ]` | Entities always / never exposed to the assistant |
+| provision.aliases | attrs of lists | `{ }` | Said names per entity |
 # Home automation
 
 The home's devices and what they do together, on top of the Home Assistant that `modules/voice-assistant` runs. Plan and decisions: Deck, Projects "AI-automated home"; work on the **Home** board.
@@ -25,6 +30,29 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 Also installed: the custom integration `adaptive_lighting` (lamps follow the sun).
 
 Home Assistant is built here with one Python package changed: `urllib3-future`, which `caldav` needs, without its test suite (one gzip test fails in nixpkgs 26.05). Home Assistant itself is therefore built on the host rather than fetched; drop the override when nixpkgs builds the package again.
+
+## Declared setup (`provision`)
+
+Home Assistant keeps what is done in its interface in its own state. `provision.enable` runs `ha-provision` after every start of Home Assistant (and when the declaration changes): it logs in as the owner with the password from the vault and applies the declaration through the same API the interface uses. On an instance that has never been set up it creates the owner itself, so an empty `/var/lib/hass` ends up with the declared setup instead of the onboarding wizard.
+
+```nix
+my.home-automation.provision = {
+  enable = true;
+  exposed = [ "calendar.*" "script.play_music" ];    # the assistant may use these
+  neverExposed = [ "switch.*controller*" ];         # never, whatever was clicked
+  aliases."media_player.kitchen" = [ "köket" ];
+};
+```
+
+Setting up: `services.home-assistant.owner-password` in the host's vault file has to hold the local password of the owner account (the one made at the first start; login name = `lib.operator.login`). `ha-provision <declaration> --dry-run` prints what would change.
+
+What it covers today, and what it does not:
+
+| Declared | Not yet (still clicked, in the backup) | Cannot be declared |
+| --- | --- | --- |
+| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases | The speech services and other integrations, the two assistants, the language model's agent and instructions, Music Assistant's own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
+
+What the declaration does not name is left alone, so exposing something by hand still works; only `neverExposed` overrides a click.
 
 ## Adding the devices (once, in Home Assistant: Settings → Devices & services → Add integration)
 
