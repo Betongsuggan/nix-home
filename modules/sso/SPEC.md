@@ -30,7 +30,7 @@ Requires `my.reverse-proxy` (the vhost and its Let's Encrypt cert) and `my.sops`
 | persons | attrset | the operator (always present) | Who can log in: `displayName`, `mail`, extra `groups`. All are in `sso_users`. Other modules add role groups to a person with `persons.<login>.groups` |
 | groups | list of str | `[ ]` | Role groups to create besides `sso_users`; membership is declared on the person, the claim on the client |
 | admins | list of str | `[ lib.operator.login ]` | Members of Kanidm's built-in `idm_admins` |
-| clients.\<id\> | submodule | | `displayName`, `redirectUrls`, `landing`, `scopes` (default openid profile email), `supplementaryScopes` (default groups), `disablePkce`, `legacyCrypto`, `secretFile`, `settings` (raw passthrough, e.g. `claimMaps`) |
+| clients.\<id\> | submodule | | `displayName`, `redirectUrls`, `landing`, `scopes` (default openid profile email), `supplementaryScopes` (default groups), `public` (PKCE-only client without a secret or vault entry), `disablePkce`, `legacyCrypto`, `secretFile`, `settings` (raw passthrough, e.g. `claimMaps`) |
 | adminPasswordFile | str | sops `sso-admin-password` | Kanidm `admin` password. Vault `services/sso/admin-password` |
 | idmAdminPasswordFile | str | sops `sso-idm-admin-password` | Kanidm `idm_admin` password. Vault `services/sso/idm-admin-password` |
 | backupDir | str | `/var/backups/kanidm` | Kanidm's own nightly snapshots (01:00, 7 kept); this is the restic path, not `/var/lib/kanidm` |

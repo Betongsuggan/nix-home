@@ -56,6 +56,11 @@ let
           default = false;
           description = "For clients that cannot do PKCE. Ask upstream to fix it first.";
         };
+        public = mkOption {
+          type = types.bool;
+          default = false;
+          description = "A client that cannot keep a secret or does not need one (PKCE only): no `secretFile`, no vault entry.";
+        };
         legacyCrypto = mkOption {
           type = types.bool;
           default = false;
@@ -259,13 +264,14 @@ in
             inherit (c) displayName;
             originUrl = c.redirectUrls;
             originLanding = c.landing;
-            basicSecretFile = c.secretFile;
+            inherit (c) public;
             preferShortUsername = true;
             scopeMaps.sso_users = c.scopes;
             supplementaryScopeMaps.sso_users = c.supplementaryScopes;
             allowInsecureClientDisablePkce = c.disablePkce;
             enableLegacyCrypto = c.legacyCrypto;
           }
+          // optionalAttrs (!c.public) { basicSecretFile = c.secretFile; }
           // c.settings
         ) cfg.clients;
       };
@@ -311,7 +317,7 @@ in
           owner = "kanidm";
           mode = "0400";
         }
-      ) cfg.clients
+      ) (filterAttrs (_: c: !c.public) cfg.clients)
     );
   };
 }

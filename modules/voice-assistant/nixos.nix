@@ -6,6 +6,7 @@
 {
   config,
   lib,
+  pkgs,
   inputs,
   ...
 }:
@@ -85,6 +86,39 @@ in
       '';
     };
 
+    sso = {
+      enable = mkOption {
+        type = types.bool;
+        default = config.my.sso.enable;
+        defaultText = literalExpression "config.my.sso.enable";
+        description = ''
+          Log in to Home Assistant through the identity provider (`my.sso`),
+          with the community `auth_oidc` integration. Accounts are created
+          on first login; the local login stays as the way in when this
+          breaks.
+        '';
+      };
+
+      clientId = mkOption {
+        type = types.str;
+        default = "home-assistant";
+        description = "Kanidm OAuth2 client id. A public client (PKCE), so there is no secret.";
+      };
+
+      adminGroup = mkOption {
+        type = types.str;
+        default = "homeassistant_admins";
+        description = "Kanidm group whose members are Home Assistant administrators; everyone else who logs in is a regular user.";
+      };
+
+      admins = mkOption {
+        type = types.listOf types.str;
+        default = [ selfLib.operator.login ];
+        defaultText = literalExpression "[ lib.operator.login ]";
+        description = "Persons put into `adminGroup`.";
+      };
+    };
+
     backupPaths = mkOption {
       type = types.listOf types.str;
       readOnly = true;
@@ -130,12 +164,61 @@ in
           use_x_forwarded_for = true;
           trusted_proxies = [ "127.0.0.1" ];
         };
+        # Login through Kanidm. The role comes from a claim of its own
+        # (`ha_role`, mapped from the admin group below) rather than from
+        # Kanidm's group names, which carry the domain
+        auth_oidc = mkIf cfg.sso.enable {
+          client_id = cfg.sso.clientId;
+          discovery_url = "${config.my.sso.issuerFor cfg.sso.clientId}/.well-known/openid-configuration";
+          display_name = "Kanidm";
+          # Kanidm signs with ES256; the integration assumes RS256
+          id_token_signing_alg = "ES256";
+          features = {
+            # An SSO login lands on the Home Assistant user of the same
+            # name: the owner made during onboarding is the operator
+            automatic_user_linking = true;
+            automatic_person_creation = true;
+            # Behind nginx: the callback URL is https whatever the
+            # loopback request looks like
+            force_https = true;
+          };
+          claims.groups = "ha_role";
+          roles.admin = "admin";
+        };
         # Automations and scripts made in the UI live in the state directory
         "automation ui" = "!include automations.yaml";
         "script ui" = "!include scripts.yaml";
         "scene ui" = "!include scenes.yaml";
       };
     };
+
+    services.home-assistant.customComponents = optional cfg.sso.enable pkgs.home-assistant-custom-components.auth_oidc;
+
+    # The consumer owns its registration at the identity provider: the
+    # client, the role group and who is in it
+    my.sso = mkIf cfg.sso.enable {
+      clients.${cfg.sso.clientId} = {
+        displayName = "Home Assistant";
+        redirectUrls = [ "https://${cfg.domain}/auth/oidc/callback" ];
+        landing = "https://${cfg.domain}/";
+        public = true;
+        settings.claimMaps.ha_role = {
+          joinType = "array";
+          valuesByGroup.${cfg.sso.adminGroup} = [ "admin" ];
+        };
+      };
+      groups = [ cfg.sso.adminGroup ];
+      persons = genAttrs cfg.sso.admins (_: {
+        groups = [ cfg.sso.adminGroup ];
+      });
+    };
+
+    assertions = [
+      {
+        assertion = cfg.sso.enable -> config.my.sso.enable;
+        message = "my.voice-assistant.sso needs my.sso on the same host (the client, group and role claim are provisioned there)";
+      }
+    ];
 
     # Home Assistant refuses to start when an included file is missing
     systemd.tmpfiles.rules =

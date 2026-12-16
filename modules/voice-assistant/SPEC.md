@@ -1,3 +1,6 @@
+| sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
+| sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
+| sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
 # Voice assistant
 
 The hub of the home voice assistant: Home Assistant with its Assist pipeline, and speech-to-text (Whisper) and text-to-speech (Piper) running next to it as Wyoming services. Room nodes (ESPHome voice satellites such as the Home Assistant Voice Preview Edition) hear the wake word themselves and stream to Home Assistant; the phone app and the browser can talk to it as well.
@@ -13,7 +16,7 @@ my.voice-assistant.enable = true;   # NixOS, on the always-on host (controller)
 Then, once, by the operator:
 
 1. A public A record for `assistant.<domain>` (certificate) and the name in the host's MagicDNS overrides (`hosts/controller/system.nix`, next to `photos`)
-2. Open `https://assistant.<domain>` on the tailnet and create the owner account
+2. Open `https://assistant.<domain>` on the tailnet and create the owner account, **with the operator's Kanidm login name as username** (`birger`) and a password kept in the password manager. Home Assistant insists on a local owner; from then on "Kanidm" on the login page signs in as that same user (see Single sign-on)
 3. Settings → Devices & services → Add integration → **Wyoming Protocol**, four times: `127.0.0.1` with ports 10300 (Swedish speech-to-text), 10200 (Swedish voice), 10301 and 10201 (English)
 4. Settings → Voice assistants → Add assistant: one named "Svenska" (language Swedish, speech-to-text `faster-whisper` on 10300, text-to-speech `piper` on 10200) and one "English" (10301, 10201). Conversation agent: Home Assistant, until the language model is added
 5. Try it: the chat icon at the top right, pick the assistant, hold the microphone
@@ -29,6 +32,16 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | port | port | 8123 | Loopback port of Home Assistant |
 | languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
+
+## Single sign-on
+
+Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from nixpkgs' `home-assistant-custom-components`) adds one and is configured from Nix. The module registers the Kanidm client, the admin group and its members itself (`my.sso`).
+
+- The login page offers "Kanidm" next to the local username and password. A first login creates the Home Assistant user and a person entry; a Kanidm person with the same name as an existing Home Assistant user is linked to it (`automatic_user_linking`), which is how the onboarding owner becomes the operator's SSO account
+- Administrator or not comes from the claim `ha_role`, mapped in Kanidm from `sso.adminGroup`. Adding a family member is a person in `my.sso.persons`
+- A public client: PKCE instead of a client secret, so nothing goes into the vault
+- Tokens are ES256 (Kanidm's default), set explicitly because the integration assumes RS256
+- It is a community integration: after a Home Assistant upgrade the SSO button may be broken until the integration follows. The local owner login keeps working; `sso.enable = false` removes the integration
 
 ## Notes
 
