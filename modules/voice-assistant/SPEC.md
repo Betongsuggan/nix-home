@@ -1,3 +1,4 @@
+| music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
@@ -72,7 +73,7 @@ Only providers listed in `music.providers` have their dependencies installed. Th
 
 ### Playing by voice
 
-Home Assistant's own play intent finds tracks, albums and artists but no radio stations or podcasts. The module therefore declares the script `script.play_music` (fields: what to play, its kind including `radio` and `podcast`, the speaker), which calls `music_assistant.play_media`. Exposed to the assistant it is a tool of the language model. Once, in the UI:
+Home Assistant's own play intent finds tracks, albums and artists but no radio stations or podcasts. The module therefore declares the script `script.play_music` (fields: what to play, its kind including `radio` and `podcast`, and the speaker by the name people say, from `music.speakers`; the language model is told entity names but never entity ids, so a field that wants an entity cannot be filled by it), which calls `music_assistant.play_media`. Exposed to the assistant it is a tool of the language model. Once, in the UI:
 
 1. In Music Assistant, per player: Settings → Players → the player → **expose to Home Assistant** (browser players are not passed on by default)
 2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**

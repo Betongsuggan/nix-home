@@ -216,6 +216,25 @@ in
         };
       };
 
+      speakers = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = {
+          "köket" = "media_player.kitchen";
+        };
+        description = ''
+          The speakers music can be asked for on: the name people say (lower
+          case) → the media player entity of Music Assistant in Home
+          Assistant. The play tool offers exactly these names.
+        '';
+      };
+
+      defaultSpeaker = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Media player entity used when a request names no speaker.";
+      };
+
       radioStations = mkOption {
         type = types.listOf types.str;
         default = [ ];
@@ -483,13 +502,16 @@ in
                 ]
                 ++ optional (cfg.music.defaultMix != null) "mix";
               };
-              player = {
+              # By name, not by entity: the model is told the names of the
+              # exposed entities but never their ids
+              speaker = {
                 name = "Speaker";
-                description = "The media player to play on";
-                required = true;
-                selector.entity.domain = "media_player";
+                description = "Where to play: the speaker or room the user named. Leave empty when none was named";
+                required = false;
+                selector.select.options = attrNames cfg.music.speakers;
               };
             };
+            variables.player = "{{ ${builtins.toJSON cfg.music.speakers}.get(speaker | default('', true) | lower, ${builtins.toJSON cfg.music.defaultSpeaker}) }}";
             sequence = [
               {
                 # The household's own mix starts at a random place

@@ -394,6 +394,10 @@ in
     music.enable = true;
     # "Play some music" plays YouTube Music's mix of what is listened to most
     music.defaultMix = "My Supermix";
+    # The names people say → Music Assistant's players in Home Assistant.
+    # Only the browser player until the room nodes are in
+    music.speakers."datorn" = "media_player.web_chrome_on_linux";
+    music.defaultSpeaker = "media_player.web_chrome_on_linux";
     music.radioStations = [
       "P1"
       "P2"
