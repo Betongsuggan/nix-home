@@ -1,3 +1,6 @@
+| music.enable | bool | false | Music Assistant on this host |
+| music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
+| music.providers | list of str | radio, podcasts, YouTube Music, Home Assistant, metadata | Providers whose dependencies are installed |
 | nodes | attrs | `lib.voiceNodes` | Room nodes by name with their LAN `address`; let through to the vhost |
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
@@ -48,6 +51,19 @@ A node is an ESPHome voice satellite on the home Wi-Fi, e.g. the Home Assistant 
 
 How a node reaches Home Assistant: the LAN's resolver (`my.dns-filter`) answers `assistant.<domain>` with this host's LAN address, so the node gets the same name and certificate as everyone else; tailnet devices keep getting the tailnet address from MagicDNS.
 
+## Music
+
+`music.enable` runs Music Assistant next to Home Assistant, at `music.<domain>` (tailnet only; public A record and MagicDNS override like the other names). Its state (providers, library, playlists) is its own, under `/var/lib/private/music-assistant`, and is in `backupPaths`.
+
+Once, in its interface:
+
+1. Create the admin account on first open
+2. Settings → Core → Streams: **published IP address** = this host's LAN address. The players fetch audio from there (port 8097, open on the LAN side); left on automatic it may pick the tailnet address, which a room node cannot reach
+3. Settings → Providers: add **RadioBrowser**, **Podcasts** (iTunes search, or a feed URL), **YouTube Music** (needs a Premium account; an unofficial provider that breaks at times), and **Home Assistant** (URL `http://127.0.0.1:8123`, long-lived token from the Home Assistant profile page). The Home Assistant provider is what makes the room nodes appear as players
+4. In Home Assistant: Add integration → **Music Assistant** → `http://127.0.0.1:8095`. Its players become media players that the assistant can be asked to play on
+
+Only providers listed in `music.providers` have their dependencies installed.
+
 ## Speech router
 
 The always-on host can only run a small Whisper model (about 2 s per request, some misheard words). With `speechRouter.enable`, each language's port (10300, 10301) is served by `speech-router` instead, and the local Whisper moves ten ports up (10310, 10311); Home Assistant keeps its entries.
@@ -82,4 +98,3 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 ## Not here yet
 
 - Waking desktop already at the wake word (needs a room node; today the first request wakes it)
-- Music Assistant

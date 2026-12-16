@@ -177,6 +177,7 @@ in
               "search"
               "photos"
               "assistant"
+              "music"
               "atuin"
             ]
           ++ [
@@ -389,6 +390,8 @@ in
     enable = true;
     # Listening goes to desktop's graphics card whenever desktop answers; a
     # request that finds it asleep is heard here and wakes it for the next
+    # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music
+    music.enable = true;
     speechRouter = {
       enable = true;
       remote = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8010/inference";

@@ -103,6 +103,53 @@ in
       '';
     };
 
+    music = {
+      enable = mkEnableOption ''
+        Music Assistant next to Home Assistant: one library over radio,
+        podcasts and streaming services, playing to the room nodes'';
+
+      domain = mkOption {
+        type = types.str;
+        default = "music.${selfLib.domain}";
+        defaultText = literalExpression ''"music.''${lib.domain}"'';
+        description = "FQDN of Music Assistant's own interface; tailnet sources only. Needs a public A record and a MagicDNS override like `domain`.";
+      };
+
+      port = mkOption {
+        type = types.port;
+        default = 8095;
+        description = "Port of Music Assistant's interface and API (its own default).";
+      };
+
+      streamPort = mkOption {
+        type = types.port;
+        default = 8097;
+        description = "Port the players fetch their audio from (Music Assistant's default); opened on the LAN side for the room nodes.";
+      };
+
+      providers = mkOption {
+        type = types.listOf types.str;
+        default = [
+          "builtin"
+          # Home Assistant, and its media players (the room nodes) as players
+          "hass"
+          "hass_players"
+          "radiobrowser"
+          "itunes_podcasts"
+          "podcastfeed"
+          "ytmusic"
+          # Metadata and artwork
+          "musicbrainz"
+          "coverartarchive"
+          "theaudiodb"
+          "fanarttv"
+          "sync_group"
+          "universal_group"
+        ];
+        description = "Music Assistant providers whose dependencies are installed (`services.music-assistant.providers`); a provider is then added in its interface.";
+      };
+    };
+
     nodes = mkOption {
       type = types.attrsOf (types.attrsOf types.str);
       default = selfLib.voiceNodes;
@@ -175,7 +222,11 @@ in
     backupPaths = mkOption {
       type = types.listOf types.str;
       readOnly = true;
-      default = [ config.services.home-assistant.configDir ];
+      default = [
+        config.services.home-assistant.configDir
+      ]
+      # DynamicUser: the state is under /var/lib/private
+      ++ optional cfg.music.enable "/var/lib/private/music-assistant";
       description = "What a backup of this host has to include.";
     };
   };
@@ -331,6 +382,11 @@ in
       ) cfg.languages
     );
 
+    services.music-assistant = mkIf cfg.music.enable {
+      enable = true;
+      inherit (cfg.music) providers;
+    };
+
     # On the LAN the name has to lead to this host directly: the public
     # record points at the WAN address, which a LAN device cannot use
     my.dns-filter.customDomains = mkIf (lan != null && config.my.dns-filter.enable) {
@@ -339,7 +395,11 @@ in
 
     # Home Assistant finds new nodes by mDNS
     networking.firewall.interfaces = mkIf (lan != null) {
-      ${lan.interface}.allowedUDPPorts = [ 5353 ];
+      ${lan.interface} = {
+        allowedUDPPorts = [ 5353 ];
+        # The nodes fetch the audio they play straight from Music Assistant
+        allowedTCPPorts = optional cfg.music.enable cfg.music.streamPort;
+      };
     };
 
     services.wyoming.piper.servers = mapAttrs (_: l: {
@@ -349,11 +409,16 @@ in
     }) cfg.languages;
 
     my.reverse-proxy = {
-      domains = [ cfg.domain ];
+      domains = [ cfg.domain ] ++ optional cfg.music.enable cfg.music.domain;
       vhosts.voice-assistant = {
         inherit (cfg) domain;
         upstream = "http://127.0.0.1:${toString cfg.port}";
         extraConfig = selfLib.tailnet.nginxAllowOnly (mapAttrsToList (_: node: node.address) cfg.nodes);
+      };
+      vhosts.music-assistant = mkIf cfg.music.enable {
+        inherit (cfg.music) domain;
+        upstream = "http://127.0.0.1:${toString cfg.music.port}";
+        extraConfig = selfLib.tailnet.nginxAllowOnly [ ];
       };
     };
   };
