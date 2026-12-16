@@ -62,7 +62,7 @@ Once, in its interface:
 3. Settings → Providers: add **RadioBrowser**, **Podcasts** (iTunes search, or a feed URL), **YouTube Music** (needs a Premium account; an unofficial provider that breaks at times), and **Home Assistant** (URL `http://127.0.0.1:8123`, long-lived token from the Home Assistant profile page). The Home Assistant provider is what makes the room nodes appear as players
 4. In Home Assistant: Add integration → **Music Assistant** → `http://127.0.0.1:8095`. Its players become media players that the assistant can be asked to play on
 
-Only providers listed in `music.providers` have their dependencies installed.
+Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.unstable.music-assistant`: nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
 
 ## Speech router
 

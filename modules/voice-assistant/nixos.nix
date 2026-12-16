@@ -384,6 +384,8 @@ in
 
     services.music-assistant = mkIf cfg.music.enable {
       enable = true;
+      # 26.05's 2.8 does not build (the tests of its dependency gql fail)
+      package = pkgs.unstable.music-assistant;
       inherit (cfg.music) providers;
     };
 
