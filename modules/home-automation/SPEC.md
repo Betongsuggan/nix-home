@@ -60,6 +60,14 @@ What the declaration does not name is left alone, so exposing something by hand 
 
 **Entries.** An integration added in the interface is a "config entry". `provision.entries` lists the ones that have to exist: the integration, what tells an entry apart (`match`: fields of its stored data, such as host and port), and the answers to its setup dialogue (`steps`). A missing one is created through that dialogue; an existing one is never changed or removed. Whether one exists is read from Home Assistant's own state file, because the API tells an entry's title but not its data, and two services of one kind share a title; for that the job runs as Home Assistant's user. `modules/voice-assistant` contributes its own entries (speech services, the fleet's tools, `llmUrl`). With `createEntries = false` missing entries are only reported: the way to check a declaration against entries made by hand before it may add anything.
 
+## Which address to give a connection
+
+- **If the service has a name, use the name** (`https://cloud.<domain>`, `https://music.<domain>`, `https://assistant.<domain>`, `https://llm.<domain>`). It survives the service moving to another host, and it is the only thing that works where a program hands the address on to a browser: Music Assistant and Home Assistant both reuse what they were given in links they show
+- **Loopback (`127.0.0.1`) only for what exists only on loopback**: the speech services and the fleet's MCP gateway listen nowhere else, by design, so they have no name
+- Never the LAN address: ports other than the proxy's are closed on the LAN side
+
+The name goes through the reverse proxy and its certificate, a dependency loopback does not have; accepted for the sake of one rule. Exception today: the Ollama entry was made with `http://127.0.0.1:11434` and is declared that way (`my.voice-assistant.llmUrl`), because an existing entry is never edited; it moves to `https://llm.<domain>` when the language model's agent is declared and the entry is replaced.
+
 ## Adding the devices (once, in Home Assistant: Settings → Devices & services → Add integration)
 
 | Device | Integration | What it asks for |
