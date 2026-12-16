@@ -37,6 +37,7 @@ let
       storage = "${config.services.home-assistant.configDir}/.storage";
       create_entries = cfg.provision.createEntries;
       inherit (cfg.provision) entries agents assistants;
+      removed_entries = cfg.provision.removedEntries;
       secrets = mapAttrs (name: _: "/run/credentials/ha-provision.service/${name}") cfg.provision.secrets;
       expose_new = cfg.provision.exposeNew;
       exposed = cfg.provision.exposed;
@@ -136,6 +137,23 @@ in
         type = types.bool;
         default = false;
         description = "Only report what would change (`journalctl -u ha-provision`); change nothing. For the first run of a new part of the declaration against a setup made by hand.";
+      };
+
+      removedEntries = mkOption {
+        type = types.listOf types.attrs;
+        default = [ ];
+        example = [
+          {
+            domain = "ollama";
+            match.url = "http://127.0.0.1:11434";
+          }
+        ];
+        description = ''
+          Entries (`{ domain; match; }`) that are deleted when they exist:
+          how an entry is replaced, for example by one with a new address.
+          Done last, and only when everything before went through, so the
+          old one stays if its replacement could not be set up.
+        '';
       };
 
       createEntries = mkOption {

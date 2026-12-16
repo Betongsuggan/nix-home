@@ -394,6 +394,14 @@ in
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
+      # The language model's server was first entered by its loopback
+      # address; replaced by the entry with its name (voice-assistant.llmUrl)
+      removedEntries = [
+        {
+          domain = "ollama";
+          match.url = "http://127.0.0.1:11434";
+        }
+      ];
       # The Nextcloud calendar (and, through it, the task lists)
       entries = [
         rec {
@@ -452,8 +460,9 @@ in
 
   my.voice-assistant = {
     enable = true;
-    # Ollama on desktop, through the wake-proxy on this host
-    llmUrl = "http://127.0.0.1:11434";
+    # Ollama on desktop, by its name (the proxy and the wake-proxy on this
+    # host are behind it)
+    llmUrl = "https://llm.${domain}";
     # Listening goes to desktop's graphics card whenever desktop answers; a
     # request that finds it asleep is heard here and wakes it for the next
     # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music

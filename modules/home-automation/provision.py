@@ -13,6 +13,7 @@ DECLARATION.json:
     secrets: { name: file },
     create_entries: bool (false: missing entries are only reported),
     entries: [ { domain, match: { key: value }, steps: [ { field: value } ] } ],
+    removed_entries: [ { domain, match } ],
     agents: [ { name, entry: { domain, match }, tools: [name..], settings: {..} } ],
     assistants: [ { name, preferred, stt: { domain, match }, tts: { domain, match },
                     agent: { name, entry } | null, settings: {..} } ],
@@ -410,6 +411,29 @@ async def assistants(session, declaration, dry):
                 )
 
 
+async def removals(session, declaration, dry):
+    """Entries declared as removed are deleted: the way an entry is
+    replaced (a new address) without the old one staying behind. Only when
+    everything before went through, so that nothing is taken away whose
+    replacement could not be set up."""
+    headers = {"Authorization": f"Bearer {session.token}"}
+    for wanted in declaration["removed_entries"]:
+        entry = find_entry(stored_entries(declaration), wanted)
+        if entry is None:
+            continue
+        label = f"{wanted['domain']} {json.dumps(wanted['match'], sort_keys=True)}"
+        if session.failed:
+            print(f"entry NOT removed, because of the failures above: {label}")
+            continue
+        print(f"entry removed: {label} ({entry['title']})")
+        if not dry:
+            async with session.http.delete(
+                f"{session.url}/api/config/config_entries/entry/{entry['entry_id']}",
+                headers=headers,
+            ) as response:
+                response.raise_for_status()
+
+
 async def exposure(session, declaration, dry):
     """New entities are not handed to the assistant by themselves; what is
     declared as exposed is, what is declared as never is not."""
@@ -505,6 +529,7 @@ async def provision(declaration, dry):
         await agents(session, declaration, dry)
         await asyncio.sleep(3)
         await assistants(session, declaration, dry)
+        await removals(session, declaration, dry)
         await exposure(session, declaration, dry)
         await aliases(session, declaration, dry)
         await session.socket.close()

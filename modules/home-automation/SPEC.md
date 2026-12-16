@@ -27,6 +27,7 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | provision.exposed / neverExposed | lists of globs | `[ ]` | Entities always / never exposed to the assistant |
 | provision.aliases | attrs of lists | `{ }` | Said names per entity |
 | provision.entries | list of `{ domain; match; steps; }` | `[ ]` | Integrations that have to be set up; created when missing |
+| provision.removedEntries | list of `{ domain; match; }` | `[ ]` | Entries deleted when they exist, last and only after everything else went through: how an entry is replaced |
 | provision.createEntries | bool | true | Off: missing entries are only reported |
 | provision.secrets | attrs of files | `{ }` | Secrets that entry steps name with `{ secret = "…"; }` |
 | provision.agents / assistants | lists | `[ ]` | The language model's agents and the voice assistants; unlike entries, kept equal to the declaration. Declared by `modules/voice-assistant` |
@@ -69,7 +70,7 @@ What the declaration does not name is left alone, so exposing something by hand 
 - **Loopback (`127.0.0.1`) only for what exists only on loopback**: the speech services and the fleet's MCP gateway listen nowhere else, by design, so they have no name
 - Never the LAN address: ports other than the proxy's are closed on the LAN side
 
-The name goes through the reverse proxy and its certificate, a dependency loopback does not have; accepted for the sake of one rule. Exception today: the Ollama entry was made with `http://127.0.0.1:11434` and is declared that way (`my.voice-assistant.llmUrl`), because an existing entry is never edited; it moves to `https://llm.<domain>` when the language model's agent is declared and the entry is replaced.
+The name goes through the reverse proxy and its certificate, a dependency loopback does not have; accepted for the sake of one rule. An existing entry is never edited, so an address is changed by declaring the entry with the new one and naming the old one in `provision.removedEntries` (done on controller for the Ollama server: `http://127.0.0.1:11434` → `https://llm.<domain>`).
 
 ## Adding the devices (once, in Home Assistant: Settings → Devices & services → Add integration)
 
