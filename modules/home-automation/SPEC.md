@@ -1,9 +1,11 @@
-| provision.entries | list of `{ domain; match; steps; }` | `[ ]` | Integrations that have to be set up; created when missing |
+| provision.agents / assistants | lists | `[ ]` | The language model's agents and the voice assistants; unlike entries, kept equal to the declaration. Declared by `modules/voice-assistant` |
+| provision.dryRun | bool | false | Only report what would change |
+the calendar (CalDAV, password from the vault); the language model's agent (model, instructions, tool sets) and the voice assistants (speech services, agent, language, voice) || provision.entries | list of `{ domain; match; steps; }` | `[ ]` | Integrations that have to be set up; created when missing |
 | provision.createEntries | bool | true | Off: missing entries are only reported |
 | provision.secrets | attrs of files | `{ }` | Secrets that entry steps name with `{ secret = "…"; }` |
 | provision.enable | bool | false | Apply the declaration below after every start || Declared | Not yet (still clicked, in the backup) | Cannot be declared |
 | --- | --- | --- |
-| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases; integrations whose setup is a form: the speech services (Wyoming), the fleet's tools (MCP), the Ollama server, the calendar (CalDAV, password from the vault) | The two assistants, the language model's agent and instructions, Music Assistant's link (its setup ends in a browser login) and its own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
+| The owner account; that new entities are not exposed by themselves; which entities the assistant sees and which never; aliases; integrations whose setup is a form: the speech services (Wyoming), the fleet's tools (MCP), the Ollama server, the calendar (CalDAV, password from the vault) | Music Assistant's link (its setup ends in a browser login) and its own settings | A TV's on-screen pairing, the YouTube Music cookie, a new node's Wi-Fi |
 | provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
 | provision.exposed / neverExposed | lists of globs | `[ ]` | Entities always / never exposed to the assistant |
 | provision.aliases | attrs of lists | `{ }` | Said names per entity |

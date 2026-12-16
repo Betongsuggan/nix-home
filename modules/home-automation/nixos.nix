@@ -36,7 +36,7 @@ let
       };
       storage = "${config.services.home-assistant.configDir}/.storage";
       create_entries = cfg.provision.createEntries;
-      inherit (cfg.provision) entries;
+      inherit (cfg.provision) entries agents assistants;
       secrets = mapAttrs (name: _: "/run/credentials/ha-provision.service/${name}") cfg.provision.secrets;
       expose_new = cfg.provision.exposeNew;
       exposed = cfg.provision.exposed;
@@ -107,6 +107,35 @@ in
           integration's own setup dialogue. Existing entries are never
           changed or removed.
         '';
+      };
+
+      agents = mkOption {
+        type = types.listOf types.attrs;
+        default = [ ];
+        description = ''
+          Conversation agents of a language model server: `{ name; entry =
+          { domain; match; }; tools = [ names as the interface shows them ];
+          settings = { model; prompt; … }; }`. Created when missing and kept
+          equal to this. `modules/voice-assistant` declares its own.
+        '';
+      };
+
+      assistants = mkOption {
+        type = types.listOf types.attrs;
+        default = [ ];
+        description = ''
+          Voice assistants (pipelines): `{ name; preferred; stt; tts; agent;
+          settings; }`, with `stt`/`tts` naming an entry by `{ domain; match;
+          }` and `agent` an agent by `{ name; entry; }` (null: Home
+          Assistant's own). Matched by name, created when missing and kept
+          equal to this. `modules/voice-assistant` declares its own.
+        '';
+      };
+
+      dryRun = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Only report what would change (`journalctl -u ha-provision`); change nothing. For the first run of a new part of the declaration against a setup made by hand.";
       };
 
       createEntries = mkOption {
@@ -211,7 +240,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        ExecStart = "${getExe provision} ${declaration}";
+        ExecStart = "${getExe provision} ${declaration}${optionalString cfg.provision.dryRun " --dry-run"}";
         LoadCredential = [
           "owner-password:${cfg.provision.owner.passwordFile}"
         ]

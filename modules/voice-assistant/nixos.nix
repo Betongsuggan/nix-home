@@ -96,6 +96,20 @@ let
       '';
     };
 
+  # How the declared setup (modules/home-automation) names two of this
+  # module's entries
+  wyomingEntry = port: {
+    domain = "wyoming";
+    match = {
+      host = "127.0.0.1";
+      inherit port;
+    };
+  };
+  ollamaEntry = {
+    domain = "ollama";
+    match.url = cfg.llmUrl;
+  };
+
   languageType = types.submodule {
     options = {
       sttModel = mkOption {
@@ -113,6 +127,14 @@ let
       ttsPort = mkOption {
         type = types.port;
         description = "Loopback port of this language's text-to-speech (Wyoming)";
+      };
+      assistant = mkOption {
+        type = types.str;
+        description = "Name of this language's voice assistant in Home Assistant.";
+      };
+      ttsLanguage = mkOption {
+        type = types.str;
+        description = "The voice's language as Piper names it (`sv_SE`).";
       };
     };
   };
@@ -148,12 +170,16 @@ in
           # sentence right where stock `base` does not
           sttModel = "KBLab/kb-whisper-base";
           voice = "sv_SE-nst-medium";
+          assistant = "Svenska";
+          ttsLanguage = "sv_SE";
           sttPort = 10300;
           ttsPort = 10200;
         };
         en = {
           sttModel = "base";
           voice = "en_GB-alba-medium";
+          assistant = "English";
+          ttsLanguage = "en_GB";
           sttPort = 10301;
           ttsPort = 10201;
         };
@@ -393,6 +419,46 @@ in
       };
     };
 
+    preferredLanguage = mkOption {
+      type = types.str;
+      default = "sv";
+      description = "The language whose assistant is the default one.";
+    };
+
+    agent = {
+      name = mkOption {
+        type = types.str;
+        default = "Ollama Conversation";
+        description = "Name of the language model's conversation agent in Home Assistant (its own default name).";
+      };
+
+      model = mkOption {
+        type = types.str;
+        default = "gemma4:12b";
+        description = "The Ollama model. gemma4:12b calls the play tool reliably and keeps to Swedish, where qwen3.5:9b answered in Norwegian and claimed actions it had not taken (2026-12-16).";
+      };
+
+      tools = mkOption {
+        type = types.listOf types.str;
+        default = [ "Assist" ] ++ optional config.my.fleet-actions.gateway.enable "fleet";
+        defaultText = literalExpression ''[ "Assist" ] ++ optional config.my.fleet-actions.gateway.enable "fleet"'';
+        description = "The tool sets the model gets, by the name Home Assistant shows: `Assist` (the home, exposed scripts) and the fleet's MCP server.";
+      };
+
+      instructions = mkOption {
+        type = types.lines;
+        default = ''
+          You are a voice assistant for Home Assistant.
+          Answer questions about the world truthfully.
+          Answer in plain text. Keep it simple and to the point.
+          To play anything, use the Play music tool. After starting or changing music, answer with one word.
+          Always answer in the language the user speaks. Swedish is Swedish, never Norwegian or Danish.
+          Never say that you are playing something unless you have called the Play music tool in this turn.
+        '';
+        description = "The model's instructions: Home Assistant's default three lines, then what this household learned it needs.";
+      };
+    };
+
     llmUrl = mkOption {
       type = types.nullOr types.str;
       default = null;
@@ -574,6 +640,39 @@ in
         match.url = cfg.llmUrl;
         steps = [ match ];
       };
+
+    my.home-automation.provision.agents = optional (cfg.llmUrl != null) {
+      inherit (cfg.agent) name tools;
+      entry = ollamaEntry;
+      settings = {
+        inherit (cfg.agent) model;
+        prompt = removeSuffix "\n" cfg.agent.instructions;
+      };
+    };
+
+    my.home-automation.provision.assistants = mapAttrsToList (language: l: {
+      name = l.assistant;
+      preferred = language == cfg.preferredLanguage;
+      stt = wyomingEntry l.sttPort;
+      tts = wyomingEntry l.ttsPort;
+      agent =
+        if cfg.llmUrl == null then
+          null
+        else
+          {
+            inherit (cfg.agent) name;
+            entry = ollamaEntry;
+          };
+      settings = {
+        inherit language;
+        conversation_language = language;
+        stt_language = language;
+        tts_language = l.ttsLanguage;
+        tts_voice = l.voice;
+        # Timers, lights and the like never wait for the model
+        prefer_local_intents = true;
+      };
+    }) cfg.languages;
 
     services.home-assistant.customComponents = optional cfg.sso.enable pkgs.home-assistant-custom-components.auth_oidc;
 

@@ -13,13 +13,15 @@ let
       driver
       xmlName
       targetSink
-      variant
       extraArgs
       ;
+    defaultVoicing = cfg.speakerTuning.variant;
   };
 
-  # A/B by ear: the same switch the package's headphone hook flips
-  # (filter.smart.disabled in WirePlumber's `filters` metadata)
+  # Picks the voicing (or off) through `speaker-tuning.voicing` in
+  # WirePlumber's `filters` metadata; the package's hook applies it and keeps
+  # it across restarts. Status names the voicing and whether the hook has it
+  # bypassed because the sink isn't on its speaker port.
   speakerTuningToggle = pkgs.writeShellApplication {
     name = "speaker-tuning";
     runtimeInputs = with pkgs; [
@@ -27,20 +29,34 @@ let
       jq
     ];
     text = ''
-      id=$(pw-dump | jq -r '.[] | select(.info.props["node.name"]? == "effect_input.Dolby_${
-        toUpper (substring 0 1 cfg.speakerTuning.variant)
-      }${substring 1 (-1) cfg.speakerTuning.variant}") | .id')
-      [ -n "$id" ] || { echo "speaker filter not loaded" >&2; exit 1; }
+      voicings="${concatStringsSep " " speakerTuning.voicings}"
+      usage="usage: speaker-tuning [${concatStringsSep "|" speakerTuning.voicings}|on|off|status]"
       case "''${1:-status}" in
-        on) pw-metadata -n filters -d "$id" filter.smart.disabled >/dev/null ;;
-        off) pw-metadata -n filters "$id" filter.smart.disabled true >/dev/null ;;
+        on) pw-metadata -n filters 0 speaker-tuning.voicing ${cfg.speakerTuning.variant} >/dev/null ;;
+        off) pw-metadata -n filters 0 speaker-tuning.voicing off >/dev/null ;;
         status) ;;
-        *) echo "usage: speaker-tuning [on|off|status]" >&2; exit 64 ;;
+        *)
+          if [[ " $voicings " == *" $1 "* ]]; then
+            pw-metadata -n filters 0 speaker-tuning.voicing "$1" >/dev/null
+          else
+            echo "$usage" >&2
+            exit 64
+          fi
+          ;;
       esac
-      if pw-metadata -n filters "$id" filter.smart.disabled | grep -q "value:'true'"; then
+      voicing=$(pw-metadata -n filters 0 speaker-tuning.voicing | sed -n "s/.*value:'\([^']*\)'.*/\1/p")
+      [ -n "$voicing" ] || { echo "speaker filter not loaded" >&2; exit 1; }
+      if [ "$voicing" = off ]; then
         echo off
+        exit 0
+      fi
+      id=$(pw-dump | jq -r --arg n "effect_input.Dolby_''${voicing^}" '.[] | select(.info.props["node.name"]? == $n) | .id')
+      # The hook applies a change a moment after the metadata write
+      sleep 0.2
+      if [ -n "$id" ] && pw-metadata -n filters "$id" filter.smart.disabled | grep -q "value:'true'"; then
+        echo "$voicing (bypassed: not on the speakers)"
       else
-        echo on
+        echo "$voicing"
       fi
     '';
   };
@@ -83,7 +99,7 @@ in
           "warm"
         ];
         default = "balanced";
-        description = "Dolby IEQ voicing; balanced is Dolby's default";
+        description = "Dolby IEQ voicing active until `speaker-tuning` picks another (all three are built); balanced is Dolby's default";
       };
       extraArgs = mkOption {
         type = types.listOf types.str;

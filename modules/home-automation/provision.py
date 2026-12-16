@@ -13,6 +13,9 @@ DECLARATION.json:
     secrets: { name: file },
     create_entries: bool (false: missing entries are only reported),
     entries: [ { domain, match: { key: value }, steps: [ { field: value } ] } ],
+    agents: [ { name, entry: { domain, match }, tools: [name..], settings: {..} } ],
+    assistants: [ { name, preferred, stt: { domain, match }, tts: { domain, match },
+                    agent: { name, entry } | null, settings: {..} } ],
     expose_new: bool, exposed: [glob..], never_exposed: [glob..],
     aliases: { entity_id: [alias..] } }
 
@@ -206,6 +209,207 @@ async def entries(session, declaration, dry):
             session.failed = True
 
 
+def find_entry(stored, wanted):
+    """The stored config entry a declaration's `{domain, match}` names."""
+    for entry in stored:
+        if entry["domain"] == wanted["domain"] and all(
+            entry["data"].get(key) == value for key, value in wanted["match"].items()
+        ):
+            return entry
+    return None
+
+
+def options_of(form, field):
+    """A select field's choices in a setup dialogue: {label: value}."""
+    for item in form.get("data_schema") or []:
+        if item.get("name") == field:
+            choices = item.get("selector", {}).get("select", {}).get("options", [])
+            return {choice["label"]: choice["value"] for choice in choices}
+    return {}
+
+
+async def agents(session, declaration, dry):
+    """The language model's conversation agents: model, instructions and
+    which tools they get. Unlike entries these are kept equal to the
+    declaration, since their settings are the point."""
+    stored = stored_entries(declaration)
+    headers = {"Authorization": f"Bearer {session.token}"}
+    flows = f"{session.url}/api/config/config_entries/subentries/flow"
+    for agent in declaration["agents"]:
+        entry = find_entry(stored, agent["entry"])
+        if entry is None:
+            print(f"agent {agent['name']}: its server's entry does not exist (yet), skipped")
+            continue
+        current = next(
+            (
+                sub
+                for sub in entry.get("subentries", [])
+                if sub["subentry_type"] == "conversation" and sub["title"] == agent["name"]
+            ),
+            None,
+        )
+        if not current:
+            others = [
+                sub["title"]
+                for sub in entry.get("subentries", [])
+                if sub["subentry_type"] == "conversation"
+            ]
+            if others:
+                print(f"agent {agent['name']}: not there; this server has: {', '.join(others)}")
+        body = {"handler": [entry["entry_id"], "conversation"]}
+        if current:
+            body["subentry_id"] = current["subentry_id"]
+        async with session.http.post(flows, json=body, headers=headers) as response:
+            form = await response.json()
+        if form.get("type") != "form":
+            print(f"agent {agent['name']}: cannot open its settings: {form.get('reason') or form}")
+            session.failed = True
+            continue
+
+        # Tools are declared by the name the interface shows; the dialogue
+        # tells which id each has here
+        apis = options_of(form, "llm_hass_api")
+        unknown = [name for name in agent["tools"] if name not in apis]
+        if unknown:
+            print(
+                f"agent {agent['name']}: no such tools: {', '.join(unknown)} "
+                f"(there are: {', '.join(apis) or 'none'})"
+            )
+            session.failed = True
+        wanted = {
+            **agent["settings"],
+            "llm_hass_api": [apis[name] for name in agent["tools"] if name in apis],
+        }
+        changes = [
+            f"{key}: {json.dumps((current or {}).get('data', {}).get(key))} -> {json.dumps(value)}"
+            for key, value in wanted.items()
+            if not current
+            or (
+                sorted(current["data"].get(key) or [])
+                if key == "llm_hass_api"
+                else current["data"].get(key)
+            )
+            != (sorted(value) if key == "llm_hass_api" else value)
+        ]
+        if not changes:
+            await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
+            continue
+        print(f"agent {agent['name']}: {'create' if not current else 'update'}")
+        for change in changes:
+            print(f"  {change}")
+        if dry:
+            await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
+            continue
+        answer = dict(wanted)
+        if not current:
+            answer["name"] = agent["name"]
+        async with session.http.post(
+            f"{flows}/{form['flow_id']}", json=answer, headers=headers
+        ) as response:
+            result = await response.json()
+        # A model that is not on the server yet is fetched first
+        for _ in range(120):
+            if result.get("type") not in ("progress", "show_progress"):
+                break
+            await asyncio.sleep(5)
+            async with session.http.get(
+                f"{flows}/{form['flow_id']}", headers=headers
+            ) as response:
+                result = await response.json()
+        if result.get("type") == "create_entry" or result.get("reason") == "reconfigure_successful":
+            continue
+        if result.get("type") == "form":
+            await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
+        print(f"agent {agent['name']}: NOT applied: {result.get('errors') or result.get('reason') or result}")
+        session.failed = True
+
+
+async def assistants(session, declaration, dry):
+    """The voice assistants ("pipelines"): which speech services, which
+    agent, which language. Matched by name and kept equal to the
+    declaration."""
+    stored = stored_entries(declaration)
+    registry = await session.command("config/entity_registry/list")
+
+    def entity(domain, entry=None, subentry=None):
+        for item in registry:
+            if not item["entity_id"].startswith(domain + "."):
+                continue
+            if entry and item.get("config_entry_id") == entry:
+                return item["entity_id"]
+            if subentry and item.get("config_subentry_id") == subentry:
+                return item["entity_id"]
+        return None
+
+    listed = await session.command("assist_pipeline/pipeline/list")
+    existing = {pipeline["name"]: pipeline for pipeline in listed["pipelines"]}
+    for assistant in declaration["assistants"]:
+        name = assistant["name"]
+        wanted = dict(assistant["settings"])
+        wanted["name"] = name
+        missing = []
+        for kind in ("stt", "tts"):
+            entry = find_entry(stored, assistant[kind])
+            wanted[f"{kind}_engine"] = entry and entity(kind, entry=entry["entry_id"])
+            if not wanted[f"{kind}_engine"]:
+                missing.append(f"the {kind} service {json.dumps(assistant[kind]['match'])}")
+        if assistant.get("agent"):
+            entry = find_entry(stored, assistant["agent"]["entry"])
+            sub = entry and next(
+                (
+                    s
+                    for s in entry.get("subentries", [])
+                    if s["subentry_type"] == "conversation"
+                    and s["title"] == assistant["agent"]["name"]
+                ),
+                None,
+            )
+            wanted["conversation_engine"] = sub and entity(
+                "conversation", subentry=sub["subentry_id"]
+            )
+            if not wanted["conversation_engine"]:
+                missing.append(f"the agent {assistant['agent']['name']}")
+        else:
+            wanted["conversation_engine"] = "conversation.home_assistant"
+        if missing:
+            print(f"assistant {name}: {', '.join(missing)} not there (yet), skipped")
+            continue
+        if name not in existing and existing:
+            print(f"assistant {name}: not there; there are: {', '.join(existing)}")
+        current = existing.get(name)
+        changes = [
+            f"{key}: {json.dumps((current or {}).get(key))} -> {json.dumps(value)}"
+            for key, value in wanted.items()
+            if not current or current.get(key) != value
+        ]
+        if changes:
+            print(f"assistant {name}: {'create' if not current else 'update'}")
+            for change in changes:
+                print(f"  {change}")
+            if not dry:
+                if current:
+                    fields = {
+                        key: value
+                        for key, value in {**current, **wanted}.items()
+                        if key != "id"
+                    }
+                    await session.command(
+                        "assist_pipeline/pipeline/update", pipeline_id=current["id"], **fields
+                    )
+                else:
+                    created = await session.command(
+                        "assist_pipeline/pipeline/create",
+                        **{"wake_word_entity": None, "wake_word_id": None, **wanted},
+                    )
+                    current = created
+        if assistant.get("preferred") and current and listed.get("preferred_pipeline") != current["id"]:
+            print(f"assistant {name}: preferred")
+            if not dry:
+                await session.command(
+                    "assist_pipeline/pipeline/set_preferred", pipeline_id=current["id"]
+                )
+
+
 async def exposure(session, declaration, dry):
     """New entities are not handed to the assistant by themselves; what is
     declared as exposed is, what is declared as never is not."""
@@ -295,6 +499,12 @@ async def provision(declaration, dry):
             await session.login(owner, password)
         await session.connect()
         await entries(session, declaration, dry)
+        # Home Assistant writes its state a moment after a change; what
+        # follows reads it
+        await asyncio.sleep(3)
+        await agents(session, declaration, dry)
+        await asyncio.sleep(3)
+        await assistants(session, declaration, dry)
         await exposure(session, declaration, dry)
         await aliases(session, declaration, dry)
         await session.socket.close()

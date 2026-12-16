@@ -1,3 +1,6 @@
+| preferredLanguage | string | `sv` | The language whose assistant is the default |
+| agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / six lines | The language model's conversation agent, applied by the declared setup |
+| languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_GB` | The assistant's name and the voice's language |
 | llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
 | music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
@@ -80,7 +83,7 @@ Home Assistant's own play intent finds tracks, albums and artists but no radio s
 2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**
 `music.defaultMix` names the playlist that plays, shuffled, for a request that names nothing ("play some music"): the script then offers the kind `mix`. On controller it is YouTube Music's Supermix, the mix of what the account listens to most, given as a URI (`ytmusic://playlist/<id>`): by name, Music Assistant's search found an unrelated public playlist.
 
-3. In the Ollama agent's instructions, a line such as: "To play anything, use the Play music tool. After starting or changing music, answer with one word." Without it the spoken reply talks over the music that has already started
+3. The agent's instructions say to use the Play music tool and to answer with one word afterwards (`agent.instructions`, applied by the declared setup); without that the spoken reply talks over the music that has already started
 
 ### When YouTube Music stops playing
 
