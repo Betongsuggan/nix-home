@@ -32,11 +32,10 @@ in
         "xiaomi_miio"
         # Phones: presence and notifications
         "mobile_app"
-        # Weather and the hourly electricity price. The calendar (`caldav`)
-        # is left out: its dependency urllib3-future fails its tests in
-        # nixpkgs 26.05 and would have to be built without them
+        # Weather, the hourly electricity price, the Nextcloud calendar
         "smhi"
         "nordpool"
+        "caldav"
         # Zigbee sensors arrive over MQTT (Zigbee2MQTT)
         "mqtt"
         "wake_on_lan"
@@ -59,6 +58,16 @@ in
     ];
 
     services.home-assistant = {
+      # caldav needs urllib3-future, whose test suite fails in nixpkgs 26.05
+      # (one gzip test); built without its tests, for Home Assistant's
+      # Python packages only
+      package = pkgs.home-assistant.override {
+        packageOverrides = _: previous: {
+          urllib3-future = previous.urllib3-future.overridePythonAttrs (_: {
+            doCheck = false;
+          });
+        };
+      };
       extraComponents = cfg.integrations;
       # Lamps that follow the day: colour temperature and brightness by the
       # sun, per room

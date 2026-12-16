@@ -20,9 +20,11 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | enable | bool | false | The integrations below in Home Assistant |
-| integrations | list of str | hue, shelly, prusalink, webostv, xiaomi_miio, mobile_app, smhi, nordpool, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface |
+| integrations | list of str | hue, shelly, prusalink, webostv, xiaomi_miio, mobile_app, smhi, nordpool, caldav, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface |
 
 Also installed: the custom integration `adaptive_lighting` (lamps follow the sun).
+
+Home Assistant is built here with one Python package changed: `urllib3-future`, which `caldav` needs, without its test suite (one gzip test fails in nixpkgs 26.05). Home Assistant itself is therefore built on the host rather than fetched; drop the override when nixpkgs builds the package again.
 
 ## Adding the devices (once, in Home Assistant: Settings → Devices & services → Add integration)
 
@@ -34,7 +36,7 @@ Also installed: the custom integration `adaptive_lighting` (lamps follow the sun
 | TV | LG webOS TV | Address 192.168.50.204; accept the pairing on the TV |
 | Weather | SMHI | Home location |
 | Electricity price | Nord Pool | Price area (SE3 for Stockholm) |
-| Calendar | (not yet) | The `caldav` integration does not build in nixpkgs 26.05 (a dependency fails its tests); to revisit |
+| Calendar | CalDAV | `https://cloud.<domain>/remote.php/dav`, the Nextcloud login name and an app password made for it (Nextcloud → Settings → Security → Devices & sessions) |
 | Phones | (the Home Assistant app) | Server `https://assistant.<domain>`; needs the tailnet on the phone |
 
 ## Not here yet
