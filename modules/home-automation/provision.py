@@ -171,6 +171,13 @@ async def exposure(session, declaration, dry):
                     entity_ids=entities,
                     should_expose=should,
                 )
+    # The whole picture after this run: what the assistant can see, and which
+    # of it no rule here asks for (exposed in the interface)
+    final = (exposed | set(on)) - set(off)
+    by_hand = sorted(entity for entity in final if not matches(entity, declaration["exposed"]))
+    print(f"exposed to the assistant: {', '.join(sorted(final)) or 'nothing'}")
+    if by_hand:
+        print(f"exposed but not declared: {', '.join(by_hand)}")
 
 
 async def aliases(session, declaration, dry):
