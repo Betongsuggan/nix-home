@@ -58,8 +58,8 @@ How a node reaches Home Assistant: the LAN's resolver (`my.dns-filter`) answers 
 Once, in its interface:
 
 1. Create the admin account on first open
-2. Settings → Core → Streams: **published IP address** = this host's LAN address. The players fetch audio from there (port 8097, open on the LAN side); left on automatic it may pick the tailnet address, which a room node cannot reach
-3. Settings → Providers: add **RadioBrowser**, **Podcasts** (iTunes search, or a feed URL), **YouTube Music** (needs a Premium account; an unofficial provider that breaks at times), and **Home Assistant** (URL `http://127.0.0.1:8123`, long-lived token from the Home Assistant profile page). The Home Assistant provider is what makes the room nodes appear as players
+2. Settings → System → Webserver: **Base URL** = `https://music.<domain>`. On automatic it hands out `http://<LAN address>:8095` in login links, a port that is closed from outside this host. Settings → System → Streams: the published IP address has to be this host's LAN address (the players fetch audio from port 8097, open on the LAN side); automatic picked it correctly here
+3. Settings → Music providers (sources) and Plugins: add **RadioBrowser**, **Podcasts** (iTunes search, or a feed URL), **YouTube Music** (needs a Premium account; an unofficial provider that breaks at times), and **Home Assistant** (under Plugins; URL `https://assistant.<domain>`, long-lived token from the Home Assistant profile page). Use the public name, not loopback: "sign in with Home Assistant" sends the browser to this URL. The Home Assistant provider is what makes the room nodes appear as players
 4. In Home Assistant: Add integration → **Music Assistant** → `http://127.0.0.1:8095`. Its players become media players that the assistant can be asked to play on
 
 Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.unstable.music-assistant`: nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
