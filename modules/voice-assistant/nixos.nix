@@ -145,6 +145,9 @@ in
           "fanarttv"
           "sync_group"
           "universal_group"
+          # Music Assistant starts its own player protocol by default and logs
+          # an error on every start without it
+          "sendspin"
         ];
         description = "Music Assistant providers whose dependencies are installed (`services.music-assistant.providers`); a provider is then added in its interface.";
       };
