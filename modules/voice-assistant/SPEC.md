@@ -1,3 +1,4 @@
+| music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
 | music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |

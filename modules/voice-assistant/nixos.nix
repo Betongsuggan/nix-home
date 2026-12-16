@@ -216,6 +216,20 @@ in
         };
       };
 
+      radioStations = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [
+          "P3"
+          "Bandit Rock"
+        ];
+        description = ''
+          Radio stations the household asks for by name. They are named in
+          the play tool's description, so that the language model asks for
+          a radio station and not for a song of that name.
+        '';
+      };
+
       defaultMix = mkOption {
         type = types.nullOr types.str;
         default = null;
@@ -449,7 +463,11 @@ in
               };
               media_type = {
                 name = "Media type";
-                description = "The kind of thing asked for. `radio` for a radio station or channel (P1, P3, a station name), `podcast` for a podcast, `artist` when only an artist is named, `track` for a song${
+                description = "The kind of thing asked for. `radio` for a radio station or channel${
+                  optionalString (cfg.music.radioStations != [ ]) (
+                    " (these are radio stations: " + concatStringsSep ", " cfg.music.radioStations + ")"
+                  )
+                }, `podcast` for a podcast, `artist` when only an artist is named, `track` for a song${
                   optionalString (
                     cfg.music.defaultMix != null
                   ) ", `mix` when the user just wants music and names nothing in particular"

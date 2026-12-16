@@ -394,6 +394,13 @@ in
     music.enable = true;
     # "Play some music" plays YouTube Music's mix of what is listened to most
     music.defaultMix = "My Supermix";
+    music.radioStations = [
+      "P1"
+      "P2"
+      "P3"
+      "P4 Stockholm"
+      "Bandit Rock"
+    ];
     # Told by a card when YouTube has broken playback again
     music.playCheck = {
       enable = true;
