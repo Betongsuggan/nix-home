@@ -393,7 +393,8 @@ in
     # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music
     music.enable = true;
     # "Play some music" plays YouTube Music's mix of what is listened to most
-    music.defaultMix = "My Supermix";
+    # By URI: a search for the name finds other people's playlists first
+    music.defaultMix = "ytmusic://playlist/RDTMAK5uy_kset8DisdE7LSD4TNjEVvrKRTmG7a56sY";
     # The names people say → Music Assistant's players in Home Assistant.
     # Only the browser player until the room nodes are in
     music.speakers."datorn" = "media_player.web_chrome_on_linux";

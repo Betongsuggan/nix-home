@@ -77,7 +77,7 @@ Home Assistant's own play intent finds tracks, albums and artists but no radio s
 
 1. In Music Assistant, per player: Settings → Players → the player → **expose to Home Assistant** (browser players are not passed on by default)
 2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**
-`music.defaultMix` names the playlist that plays, shuffled, for a request that names nothing ("play some music"): the script then offers the kind `mix`. On controller it is YouTube Music's "My Supermix", the mix of what the account listens to most; the name has to match what Music Assistant lists under Playlists.
+`music.defaultMix` names the playlist that plays, shuffled, for a request that names nothing ("play some music"): the script then offers the kind `mix`. On controller it is YouTube Music's Supermix, the mix of what the account listens to most, given as a URI (`ytmusic://playlist/<id>`): by name, Music Assistant's search found an unrelated public playlist.
 
 3. In the Ollama agent's instructions, a line such as: "To play anything, use the Play music tool. After starting or changing music, answer with one word." Without it the spoken reply talks over the music that has already started
 
