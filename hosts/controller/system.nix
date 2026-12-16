@@ -176,6 +176,7 @@ in
               "grafana"
               "search"
               "photos"
+              "assistant"
               "atuin"
             ]
           ++ [
@@ -381,6 +382,11 @@ in
   # (modules/immich/SPEC.md).
   my.immich.enable = true;
 
+  # The home voice assistant's hub at assistant.rydback.net, tailnet only:
+  # Home Assistant with Whisper and Piper in Swedish and English
+  # (modules/voice-assistant/SPEC.md)
+  my.voice-assistant.enable = true;
+
   # Filtering resolver for the LAN (router hands it out via DHCP, and
   # DNSFilter forces hardcoded-DNS devices through it) and for the tailnet
   # (headscale nameservers above). Lists, client groups and the query log
@@ -507,7 +513,8 @@ in
       "/var/backups/postgresql"
       "/var/backups/kanidm"
     ]
-    ++ config.my.immich.backupPaths;
+    ++ config.my.immich.backupPaths
+    ++ config.my.voice-assistant.backupPaths;
     excludes = [
       "**/.cache/**"
       "**/.thumbnails/**"
