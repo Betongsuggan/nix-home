@@ -386,6 +386,9 @@ in
   # The home voice assistant's hub at assistant.rydback.net, tailnet only:
   # Home Assistant with Whisper and Piper in Swedish and English
   # (modules/voice-assistant/SPEC.md)
+  # The home's devices and automations (modules/home-automation/SPEC.md)
+  my.home-automation.enable = true;
+
   my.voice-assistant = {
     enable = true;
     # Listening goes to desktop's graphics card whenever desktop answers; a

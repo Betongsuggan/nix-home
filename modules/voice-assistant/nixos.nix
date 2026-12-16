@@ -420,11 +420,9 @@ in
         # The language model (Ollama on the AI server) and the fleet's tools
         "ollama"
         "mcp"
-        # Music and what the house already has
+        # Music; the home's own devices are in modules/home-automation
         "music_assistant"
         "radio_browser"
-        "hue"
-        "shelly"
       ];
       config = {
         default_config = { };
