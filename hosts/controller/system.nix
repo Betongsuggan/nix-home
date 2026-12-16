@@ -79,6 +79,8 @@ in
   };
 
   sops.secrets = {
+    # The Nextcloud app password of Home Assistant's calendar connection
+    "home-assistant-caldav-password".key = "services/home-assistant/caldav-password";
     "vaultwarden-env" = {
       key = "services/vaultwarden-env";
       owner = "vaultwarden";
@@ -396,6 +398,26 @@ in
       # thinks is missing, so a mismatch with the hand-made entries cannot
       # create duplicates
       createEntries = false;
+      # The Nextcloud calendar (and, through it, the task lists)
+      entries = [
+        rec {
+          domain = "caldav";
+          match = {
+            url = "https://${config.my.nextcloud.domain}/remote.php/dav";
+            username = inputs.self.lib.operator.login;
+          };
+          steps = [
+            (
+              match
+              // {
+                password.secret = "caldav-password";
+                verify_ssl = true;
+              }
+            )
+          ];
+        }
+      ];
+      secrets.caldav-password = config.sops.secrets."home-assistant-caldav-password".path;
       # Deliberately small: only what the assistant is meant to use
       exposed = [
         # One line per calendar: a new one in Nextcloud stays hidden until

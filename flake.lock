@@ -588,11 +588,11 @@
     },
     "nix-vault": {
       "locked": {
-        "lastModified": 1797458027,
-        "narHash": "sha256-b1afD7ML3mcLhCZnxzDOMrc2IuxhxbKXKjBZl/xrP4U=",
+        "lastModified": 1797460457,
+        "narHash": "sha256-7P948boSnUvVIIJeKD6PyjHl+CoRk2Fo8qIS5vqgBfE=",
         "ref": "main",
-        "rev": "8937b69eb940f53218a78d281dc09927daa37648",
-        "revCount": 27,
+        "rev": "37aa1749d0948f604e948ad7f6c488ea8afcf58f",
+        "revCount": 28,
         "type": "git",
         "url": "ssh://git@controller.ts.rydback.net/var/lib/git/nix-vault.git"
       },
