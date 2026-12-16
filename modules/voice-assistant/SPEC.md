@@ -50,7 +50,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | music.provision.enable / dryRun | bool / bool | false / false | Set Music Assistant up from the declaration after every start (`ma-provision`); dry run only reports |
 | music.provision.admin / adminPasswordFile | strings | the operator / vault `services/music-assistant/admin-password` | The admin it logs in as, or creates on an empty instance |
 | music.provision.sources | list of str | `[ "radiobrowser" ]` | Sources and plugins set up without any input |
-| music.provision.homeAssistantTokenFile | null or string | null | A long-lived Home Assistant token; with it the Home Assistant plugin is declared too |
+| music.provision.linkHomeAssistant | bool | `my.home-automation.provision.enable` | Link Music Assistant and Home Assistant in both directions when they are not, with access tokens made for it |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
 ## Adding a room node
@@ -85,9 +85,9 @@ Only providers listed in `music.providers` have their dependencies installed. Th
 
 - the addresses Music Assistant hands out (`https://music.<domain>` as base and external URL), kept equal to the declaration
 - the sources and plugins in `music.provision.sources`, set up when there is none of that kind; an existing one is left alone
-- the Home Assistant plugin, when `homeAssistantTokenFile` is set
+- the link between the two (`linkHomeAssistant`), in both directions and only where it is missing: Music Assistant's Home Assistant plugin, with a long-lived Home Assistant token made for it, and Home Assistant's Music Assistant integration, with a Music Assistant token made for it (that integration asks for a token when no browser is there to log in with). It logs in to Home Assistant as the owner of `my.home-automation.provision`. A Music Assistant token expires after a year; Home Assistant then asks to log in again
 
-It reports sources and plugins that exist without being declared. Not covered: YouTube Music (its login is a cookie pasted by hand, and it expires), the browser login that links Home Assistant to Music Assistant, per-player settings, and the library, favourites and playlists, which are data and in the backup. The settings file itself cannot be written from Nix: its secrets are encrypted with a key in the state directory.
+It reports sources and plugins that exist without being declared. Not covered: YouTube Music (its login is a cookie pasted by hand, and it expires), per-player settings, and the library, favourites and playlists, which are data and in the backup. The settings file itself cannot be written from Nix: its secrets are encrypted with a key in the state directory.
 
 ### Playing by voice
 

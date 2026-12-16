@@ -10,13 +10,19 @@ DECLARATION.json:
   { url, admin: { username, password_file },
     secrets: { name: file },
     core: { domain: { key: value } },
-    providers: [ { domain, values: { key: value } } ] }
+    providers: [ { domain, values: { key: value } } ],
+    public_url: Music Assistant's address as others reach it,
+    home_assistant: null | { url, public_url, username, password_file } }
 
 `core` settings are kept equal to the declaration. A provider (a music
 source or a plugin) is set up when there is none of its kind, by answering
 its setup dialogue with `values`; an existing one is left alone. A value
 `{"secret": name}` is read from that secret's file. On an instance without
 users the admin is created first.
+
+With `home_assistant`, the two are linked when they are not: Music
+Assistant's Home Assistant plugin and Home Assistant's Music Assistant
+integration, each with an access token of the other side made for it.
 """
 
 import argparse
@@ -146,10 +152,136 @@ async def providers(session, declaration, dry):
         for config in listed
         if config["type"] in ("music", "plugin")
         and config["domain"] not in wanted
+        and not (config["domain"] == "hass" and declaration.get("home_assistant"))
         and config["domain"] not in BUILT_IN
     )
     if by_hand:
         print(f"sources and plugins that are not declared: {', '.join(by_hand)}")
+
+
+class HomeAssistant:
+    """Just enough of Home Assistant's API to link the two: log in as the
+    owner, list and create what the link needs."""
+
+    def __init__(self, http, url):
+        self.http = http
+        self.url = url.rstrip("/")
+        self.client_id = self.url + "/"
+        self.token = None
+        self.socket = None
+        self.counter = 0
+
+    async def login(self, username, password):
+        body = {
+            "client_id": self.client_id,
+            "handler": ["homeassistant", None],
+            "redirect_uri": self.client_id,
+        }
+        async with self.http.post(f"{self.url}/auth/login_flow", json=body) as response:
+            response.raise_for_status()
+            flow = (await response.json())["flow_id"]
+        body = {"client_id": self.client_id, "username": username, "password": password}
+        async with self.http.post(f"{self.url}/auth/login_flow/{flow}", json=body) as response:
+            result = await response.json()
+        if result.get("type") != "create_entry":
+            raise RuntimeError(f"Home Assistant refused the owner's login: {result.get('errors')}")
+        data = {
+            "grant_type": "authorization_code",
+            "code": result["result"],
+            "client_id": self.client_id,
+        }
+        async with self.http.post(f"{self.url}/auth/token", data=data) as response:
+            response.raise_for_status()
+            self.token = (await response.json())["access_token"]
+        self.socket = await self.http.ws_connect(f"{self.url}/api/websocket")
+        await self.socket.receive_json()
+        await self.socket.send_json({"type": "auth", "access_token": self.token})
+        await self.socket.receive_json()
+
+    async def command(self, kind, **fields):
+        self.counter += 1
+        await self.socket.send_json({"id": self.counter, "type": kind, **fields})
+        while True:
+            answer = await self.socket.receive_json()
+            if answer.get("id") == self.counter and answer.get("type") == "result":
+                if not answer["success"]:
+                    raise RuntimeError(f"{kind}: {answer['error']['message']}")
+                return answer["result"]
+
+    async def long_lived_token(self, name):
+        """A new access token of that name; one that exists is replaced,
+        since its value cannot be read back."""
+        for token in await self.command("auth/refresh_tokens"):
+            if token.get("client_name") == name:
+                await self.command("auth/delete_refresh_token", refresh_token_id=token["id"])
+        return await self.command(
+            "auth/long_lived_access_token", client_name=name, lifespan=3650
+        )
+
+
+async def link(session, declaration, dry):
+    """Music Assistant and Home Assistant know each other: the plugin that
+    lets Music Assistant use Home Assistant's players, and the integration
+    that lets Home Assistant control Music Assistant. Each side gets an
+    access token of the other, made here when the side is not set up."""
+    wanted = declaration.get("home_assistant")
+    if not wanted:
+        return
+    existing = {config["domain"] for config in await session.command("config/providers")}
+    hass = HomeAssistant(session.http, wanted["url"])
+    try:
+        await hass.login(wanted["username"], Path(wanted["password_file"]).read_text().strip())
+    except (RuntimeError, aiohttp.ClientError) as error:
+        print(f"link NOT checked: {error}")
+        session.failed = True
+        return
+    headers = {"Authorization": f"Bearer {hass.token}"}
+
+    if "hass" not in existing:
+        print("link missing: the Home Assistant plugin in Music Assistant")
+        if not dry:
+            token = await hass.long_lived_token("Music Assistant")
+            result = await session.command("config/providers/setup", provider_domain="hass")
+            if result.get("type") == "form":
+                result = await session.command(
+                    "config/flows/submit",
+                    flow_id=result["flow_id"],
+                    values={"url": wanted["public_url"], "verify_ssl": True, "token": token},
+                )
+            if result.get("type") == "form":
+                await session.command("config/flows/abort", flow_id=result["flow_id"])
+                print(f"link NOT made (plugin): {result.get('errors') or result.get('description')}")
+                session.failed = True
+            else:
+                print("link made: the Home Assistant plugin")
+
+    entries = await hass.command("config_entries/get", domain="music_assistant")
+    if not entries:
+        print("link missing: the Music Assistant integration in Home Assistant")
+        if not dry:
+            token = await session.command("auth/token/create", name="Home Assistant")
+            flows = f"{hass.url}/api/config/config_entries/flow"
+            async with session.http.post(
+                flows, json={"handler": "music_assistant"}, headers=headers
+            ) as response:
+                result = await response.json()
+            # First its address, then (asked for because no browser is
+            # there to log in with) the token
+            for answer in ({"url": declaration["public_url"]}, {"token": token}):
+                if result.get("type") != "form":
+                    break
+                async with session.http.post(
+                    f"{flows}/{result['flow_id']}", json=answer, headers=headers
+                ) as response:
+                    result = await response.json()
+            if result.get("type") == "create_entry":
+                print("link made: the Music Assistant integration")
+            else:
+                if result.get("type") == "form":
+                    await session.http.delete(f"{flows}/{result['flow_id']}", headers=headers)
+                print(f"link NOT made (integration): {result.get('errors') or result.get('reason') or result}")
+                session.failed = True
+    await hass.socket.close()
 
 
 async def provision(declaration, dry):
@@ -160,6 +292,7 @@ async def provision(declaration, dry):
         await session.login(declaration["admin"]["username"], password, dry)
         await core(session, declaration, dry)
         await providers(session, declaration, dry)
+        await link(session, declaration, dry)
         failed = session.failed
     print("ma-provision: done" + (" (dry run, nothing changed)" if dry else ""))
     if failed:

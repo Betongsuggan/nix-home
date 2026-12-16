@@ -127,26 +127,28 @@ let
         username = cfg.music.provision.admin;
         password_file = "/run/credentials/ma-provision.service/admin-password";
       };
-      secrets.home-assistant-token = "/run/credentials/ma-provision.service/home-assistant-token";
+      secrets = { };
+      public_url = "https://${cfg.music.domain}";
+      home_assistant =
+        if cfg.music.provision.linkHomeAssistant then
+          {
+            url = "http://127.0.0.1:${toString cfg.port}";
+            public_url = "https://${cfg.domain}";
+            inherit (config.my.home-automation.provision.owner) username;
+            password_file = "/run/credentials/ma-provision.service/home-assistant-owner-password";
+          }
+        else
+          null;
       # The addresses it hands out in links: its name, never the LAN address
       # and port it finds by itself, which are closed from outside this host
       core.webserver = {
         base_url = "https://${cfg.music.domain}";
         external_url = "https://${cfg.music.domain}";
       };
-      providers =
-        map (domain: {
-          inherit domain;
-          values = { };
-        }) cfg.music.provision.sources
-        ++ optional (cfg.music.provision.homeAssistantTokenFile != null) {
-          domain = "hass";
-          values = {
-            url = "https://${cfg.domain}";
-            verify_ssl = true;
-            token.secret = "home-assistant-token";
-          };
-        };
+      providers = map (domain: {
+        inherit domain;
+        values = { };
+      }) cfg.music.provision.sources;
     }
   );
 
@@ -342,10 +344,17 @@ in
           description = "Music sources and plugins that are set up without any input (radio, podcast search), by provider name; each has to be in `music.providers`. YouTube Music is not one of them: its login is a cookie pasted by hand.";
         };
 
-        homeAssistantTokenFile = mkOption {
-          type = types.nullOr types.str;
-          default = null;
-          description = "File with a long-lived Home Assistant access token. With it the Home Assistant plugin (which makes the room nodes players) is declared; without it that plugin stays a step in the interface.";
+        linkHomeAssistant = mkOption {
+          type = types.bool;
+          default = config.my.home-automation.provision.enable;
+          defaultText = literalExpression "config.my.home-automation.provision.enable";
+          description = ''
+            Link the two when they are not: Music Assistant's Home
+            Assistant plugin (the room nodes as its players) and Home
+            Assistant's Music Assistant integration, each with an access
+            token of the other side made for it. Uses the owner account of
+            `my.home-automation.provision`.
+          '';
         };
 
         dryRun = mkOption {
@@ -825,7 +834,11 @@ in
             "music-assistant.service"
             "multi-user.target"
           ];
-          after = [ "music-assistant.service" ];
+          # The link needs Home Assistant with its owner in place
+          after = [
+            "music-assistant.service"
+            "ha-provision.service"
+          ];
           partOf = [ "music-assistant.service" ];
           restartTriggers = [ musicDeclaration ];
           serviceConfig = {
@@ -835,9 +848,7 @@ in
             LoadCredential = [
               "admin-password:${cfg.music.provision.adminPasswordFile}"
             ]
-            ++ optional (
-              cfg.music.provision.homeAssistantTokenFile != null
-            ) "home-assistant-token:${cfg.music.provision.homeAssistantTokenFile}";
+            ++ optional cfg.music.provision.linkHomeAssistant "home-assistant-owner-password:${config.my.home-automation.provision.owner.passwordFile}";
             DynamicUser = true;
           };
         };
