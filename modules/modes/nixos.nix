@@ -114,7 +114,10 @@ let
         hyprctl monitors -j | jq -e --arg name "$1" 'any(.[]; .name == $name)' >/dev/null
       }
 
+      # `reapply` puts the screens of the recorded mode back and nothing else
+      screensOnly=
       run() {
+        [ -z "$screensOnly" ] || return 0
         "$@" || echo "$1 failed (exit status $?)"
       }
 
@@ -145,14 +148,11 @@ let
         fi
         # Windows follow the picture: a screen that goes off hands its
         # workspaces to the first screen Hyprland knows, which can be one
-        # nobody looks at (a virtual streaming output). Move every workspace
-        # with windows that is not on a wanted screen to the first wanted one
-        local target=''${wanted[$1]} workspace
-        for workspace in $(hyprctl workspaces -j | jq -r --arg keep "''${wanted[*]}" \
-          '($keep | split(" ")) as $keep | .[] | select(.id > 0 and .windows > 0 and (.monitor as $monitor | $keep | index($monitor) | not)) | .id'); do
-          hyprctl dispatch moveworkspacetomonitor "$workspace $target" >/dev/null
-        done
-        local other
+        # nobody looks at (a virtual streaming output). Move the workspaces
+        # with windows from the screens that go off to the first wanted one.
+        # Screens that are not declared keep theirs
+        local target=''${wanted[$1]} workspace other
+        local -a off=()
         for name in "''${!match[@]}"; do
           if [ -n "''${wanted[$name]:-}" ]; then
             echo "Screen on: $name"
@@ -160,14 +160,22 @@ let
           fi
           other=$(connector "''${match[$name]}")
           if [ -n "$other" ] && is_on "$other"; then
-            hyprctl keyword monitor "$other,disable" >/dev/null
+            off+=("$other")
           fi
           echo "Screen off: $name"
+        done
+        for workspace in $(hyprctl workspaces -j | jq -r --arg off "''${off[*]}" \
+          '($off | split(" ")) as $off | .[] | select(.id > 0 and .windows > 0 and (.monitor as $monitor | $off | index($monitor))) | .id'); do
+          hyprctl dispatch moveworkspacetomonitor "$workspace $target" >/dev/null
+        done
+        for other in "''${off[@]}"; do
+          hyprctl keyword monitor "$other,disable" >/dev/null
         done
         hyprctl dispatch focusmonitor "$target" >/dev/null
       }
 
       audio() {
+        [ -z "$screensOnly" ] || return 0
         if pactl list short sinks | cut -f2 | grep -qxF "$1"; then
           pactl set-default-sink "$1"
           echo "Audio output: $1"
@@ -175,6 +183,17 @@ let
           echo "Audio output $1 is not there now; the output was left as it was"
         fi
       }
+
+      # After something else reloaded the compositor's config (which turns
+      # every screen on): the recorded mode's screens again, when the mode
+      # was applied in this session
+      if [ "$1" = reapply ]; then
+        [ -s /run/host-mode/current ] || exit 0
+        read -r mode user </run/host-mode/current
+        [ "$user" = "$(id -un)" ] || exit 0
+        screensOnly=1
+        set -- "$mode"
+      fi
 
       case "$1" in
         ${concatStrings (
@@ -354,6 +373,16 @@ in
 {
   options.my.modes = {
     enable = mkEnableOption "modes and reports of this host's screens and audio outputs, for the fleet";
+
+    reapply = mkOption {
+      type = types.listOf types.str;
+      readOnly = true;
+      default = [
+        (getExe modeSession)
+        "reapply"
+      ];
+      description = "Command that puts the screens of the current mode back, run in the session by whatever reloaded the compositor's config (e.g. `my.game-streaming.server.afterRestore`)";
+    };
 
     screens = mkOption {
       type = types.attrsOf types.str;

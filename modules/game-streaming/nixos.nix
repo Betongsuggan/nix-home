@@ -96,6 +96,9 @@ let
     ${pkgs.systemd}/bin/systemctl --user stop streaming-inhibit.service 2>/dev/null || true
     ${pkgs.hyprland}/bin/hyprctl reload
     ${pkgs.hyprland}/bin/hyprctl dispatch workspace 1
+    ${concatMapStringsSep "\n" (
+      command: "${escapeShellArgs command} >> \"\$LOG\" 2>&1 || true"
+    ) cfg.afterRestore}
   '';
 
   # Sunshine runs the app's undo (restore-monitors) only when the client quits
@@ -184,6 +187,15 @@ in
         '';
         type = types.bool;
         default = true;
+      };
+      afterRestore = mkOption {
+        description = ''
+          Commands run at the end of `restore-monitors`, after the config
+          reload has turned every monitor back on: the place for a host to
+          put its own screen layout back.
+        '';
+        type = types.listOf (types.listOf types.str);
+        default = [ ];
       };
       restoreAfter = mkOption {
         description = ''

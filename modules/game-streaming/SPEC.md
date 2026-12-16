@@ -29,6 +29,7 @@ my.game-streaming.client.enable = true;
 | server.hdr | bool | true | Enable HDR streaming support (requires HEVC Main10 or AV1 10-bit) |
 | server.user | null or string | null | Restrict Sunshine (and the virtual-monitor oneshot) to this user's session via `ConditionUser`. `services.sunshine` installs a *global* systemd user unit, so on multi-user hosts every graphical session otherwise starts its own instance and the loser of the race crash-loops on RTSP port 48010. Also grants this user logind's `chvt` action (polkit), so a stream can bring the session to the front. `null` = no restriction. |
 | server.restoreAfter | null or string | "10min" | systemd time span after a client disconnects *without quitting the app* before the stream state is undone (`restore-monitors`). Reconnecting earlier resumes untouched. `null` = only quitting the app undoes it |
+| server.afterRestore | list of commands | [] | Commands run at the end of `restore-monitors`, after the config reload has turned every monitor on again: where a host puts its own screen layout back (desktop: `config.my.modes.reapply`) |
 
 ## Options (client — home.nix)
 

@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   inputs,
@@ -159,6 +160,8 @@
 
   my.game-streaming.server = {
     enable = true;
+    # A stream that ends leaves the screens as the current mode has them
+    afterRestore = [ config.my.modes.reapply ];
     display = "SUNSHINE";
     workspace = 10;
     # Sunshine belongs to the autologin gaming session only — without this,
