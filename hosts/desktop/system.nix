@@ -284,6 +284,9 @@
       ];
     };
     voice.enable = true;
+    # The voice assistant's good ears: used by controller's speech router
+    # whenever this host is awake
+    gpuStt.enable = true;
     search.enable = true;
     documents.enable = true;
     codeInterpreter.enable = true;

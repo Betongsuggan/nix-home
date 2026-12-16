@@ -1,3 +1,6 @@
+| speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
+| speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
+| speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
 | sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
 | sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
 | sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
@@ -33,6 +36,15 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
+## Speech router
+
+The always-on host can only run a small Whisper model (about 2 s per request, some misheard words). With `speechRouter.enable`, each language's port (10300, 10301) is served by `speech-router` instead, and the local Whisper moves ten ports up (10310, 10311); Home Assistant keeps its entries.
+
+- A request goes to the remote whisper.cpp server when it accepts a connection within 0.4 s: a large model on a graphics card, well under a second per request
+- Otherwise the local Whisper answers, and the `wake` command runs in the background (at most every two minutes), so the next request a little later is heard by the better model
+- A remote that fails mid-request falls back to the local service for that request
+- `journalctl -u speech-router-sv` shows for every request which side heard it, how long it took and the text
+
 ## The fleet's tools
 
 With `my.fleet-actions.gateway.enable` on the same host, Home Assistant can call the fleet's MCP tools (desktop's modes and the rest). Once, in the UI: Add integration → **Model Context Protocol** → URL `http://127.0.0.1:8767/mcp`. Then in the Ollama conversation agent's settings, tick the new entry next to Assist under "Control Home Assistant". Tools that ask for a confirmation are not offered to it.
@@ -57,6 +69,5 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 
 ## Not here yet
 
-- The language model (Ollama on desktop) and waking desktop at the wake word
-- The speech router that sends listening to desktop's graphics card when it is awake
+- Waking desktop already at the wake word (needs a room node; today the first request wakes it)
 - Room nodes (discovery needs mDNS on the LAN), Music Assistant

@@ -385,7 +385,16 @@ in
   # The home voice assistant's hub at assistant.rydback.net, tailnet only:
   # Home Assistant with Whisper and Piper in Swedish and English
   # (modules/voice-assistant/SPEC.md)
-  my.voice-assistant.enable = true;
+  my.voice-assistant = {
+    enable = true;
+    # Listening goes to desktop's graphics card whenever desktop answers; a
+    # request that finds it asleep is heard here and wakes it for the next
+    speechRouter = {
+      enable = true;
+      remote = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8010/inference";
+      wake = [ "/run/current-system/sw/bin/wake-desktop" ];
+    };
+  };
   # The fleet's tools (desktop modes and the rest) as one MCP server on
   # loopback, which Home Assistant's MCP integration connects to
   my.fleet-actions.gateway.enable = true;

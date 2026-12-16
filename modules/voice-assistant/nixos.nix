@@ -17,6 +17,20 @@ let
   cfg = config.my.voice-assistant;
   selfLib = inputs.self.lib;
 
+  # speech-router: a Wyoming speech-to-text service that prefers a remote
+  # whisper.cpp server and falls back to the local one
+  speechRouter = pkgs.writers.writePython3Bin "speech-router" {
+    libraries = [ pkgs.python3Packages.wyoming ];
+    flakeIgnore = [
+      "E501"
+      "W503"
+    ];
+  } (builtins.readFile ./speech-router.py);
+
+  # With the router in front, the local service moves aside and the router
+  # takes the language's port: Home Assistant keeps talking to the same one
+  localSttPort = l: if cfg.speechRouter.enable then l.sttPort + 10 else l.sttPort;
+
   languageType = types.submodule {
     options = {
       sttModel = mkOption {
@@ -84,6 +98,29 @@ in
         language code. Each gets its own speech-to-text and text-to-speech
         service; an Assist pipeline in Home Assistant picks one pair.
       '';
+    };
+
+    speechRouter = {
+      enable = mkEnableOption ''
+        sending speech-to-text to a remote whisper.cpp server whenever it
+        answers (a machine with a graphics card that may be asleep), and to
+        this host's own Whisper otherwise'';
+
+      remote = mkOption {
+        type = types.str;
+        example = "http://desktop.example.net:8010/inference";
+        description = "Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt`).";
+      };
+
+      wake = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = ''
+          Command that wakes the remote's host. Run in the background when a
+          request finds it down (at most every two minutes), so the request
+          is answered locally and the next one finds it up.
+        '';
+      };
     };
 
     sso = {
@@ -245,8 +282,38 @@ in
       # Greedy decoding: half the time of the default beam on this CPU,
       # same text for short commands
       beamSize = 1;
-      uri = "tcp://127.0.0.1:${toString l.sttPort}";
+      uri = "tcp://127.0.0.1:${toString (localSttPort l)}";
     }) cfg.languages;
+
+    systemd.services = mkIf cfg.speechRouter.enable (
+      mapAttrs' (
+        language: l:
+        nameValuePair "speech-router-${language}" {
+          description = "Speech-to-text router (${language})";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "wyoming-faster-whisper-${language}.service" ];
+          serviceConfig = {
+            ExecStart = escapeShellArgs (
+              [
+                (getExe speechRouter)
+                "--uri"
+                "tcp://127.0.0.1:${toString l.sttPort}"
+                "--local"
+                "tcp://127.0.0.1:${toString (localSttPort l)}"
+                "--remote"
+                cfg.speechRouter.remote
+                "--language"
+                language
+              ]
+              ++ optionals (cfg.speechRouter.wake != [ ]) ([ "--wake" ] ++ cfg.speechRouter.wake)
+            );
+            DynamicUser = true;
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+        }
+      ) cfg.languages
+    );
 
     services.wyoming.piper.servers = mapAttrs (_: l: {
       enable = true;

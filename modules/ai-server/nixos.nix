@@ -175,6 +175,29 @@ in
       };
     };
 
+    gpuStt = {
+      enable = mkEnableOption ''
+        speech-to-text on the graphics card (whisper.cpp over Vulkan), next
+        to Speaches: one large multilingual model that answers in well under
+        a second, for the voice assistant's speech router'';
+
+      port = mkOption {
+        type = types.port;
+        default = 8010;
+        description = "HTTP port of `whisper-server` (`POST /inference`); opened on the tailnet only.";
+      };
+
+      model = mkOption {
+        type = types.package;
+        default = pkgs.fetchurl {
+          url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
+          hash = "sha256-OUIhcJzVrR9AxG5gMcphvOiJMebgiMGIKUxtWlX/p+I=";
+        };
+        defaultText = literalExpression "ggml-large-v3-turbo-q5_0.bin from the whisper.cpp model repository";
+        description = "The model in whisper.cpp's ggml format. About 0.6 GB on disk and 1 GB of VRAM.";
+      };
+    };
+
     search = {
       enable = mkEnableOption "SearXNG metasearch backend for Open WebUI web search";
 
@@ -505,7 +528,8 @@ in
       cfg.webuiPort
     ]
     ++ lib.optional cfg.comfyui.enable cfg.comfyui.port
-    ++ lib.optional cfg.voice.enable cfg.voice.port;
+    ++ lib.optional cfg.voice.enable cfg.voice.port
+    ++ lib.optional cfg.gpuStt.enable cfg.gpuStt.port;
     # NOTE: search/documents/codeInterpreter ports are deliberately not
     # exposed on tailscale0 — they're loopback-only, called server-to-server
     # by Open WebUI.
@@ -727,6 +751,25 @@ in
         after = [ "ai-server-secrets.service" ];
         requires = [ "ai-server-secrets.service" ];
         serviceConfig.EnvironmentFile = "/var/lib/ai-server/secrets/env";
+      };
+    };
+
+    # whisper.cpp's own HTTP server on the Vulkan backend (CTranslate2, which
+    # Speaches and faster-whisper use, has no AMD GPU path). The language
+    # comes with each request
+    systemd.services.whisper-gpu = mkIf cfg.gpuStt.enable {
+      description = "Speech-to-text on the graphics card (whisper.cpp)";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network.target" ];
+      serviceConfig = {
+        ExecStart = "${pkgs.whisper-cpp-vulkan}/bin/whisper-server --model ${cfg.gpuStt.model} --host 0.0.0.0 --port ${toString cfg.gpuStt.port} --language auto";
+        DynamicUser = true;
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        Restart = "on-failure";
+        RestartSec = 5;
       };
     };
 

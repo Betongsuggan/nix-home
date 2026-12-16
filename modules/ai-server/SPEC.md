@@ -54,6 +54,9 @@ my.ai-server = {
 | voice.sttModel      | string | `deepdml/faster-whisper-large-v3-turbo-ct2` | STT model id; pre-pulled on activation |
 | voice.ttsModel      | string | `speaches-ai/Kokoro-82M-v1.0-ONNX-fp16` | TTS model id; pre-pulled on activation |
 | voice.ttsVoice      | string | `af_heart` | Default voice id (see `/v1/audio/speech/voices`) |
+| gpuStt.enable        | bool | false  | `whisper-server` (whisper.cpp, Vulkan) on the graphics card: `POST /inference`, language per request |
+| gpuStt.port          | port | 8010   | Its HTTP port; opened on `tailscale0` only |
+| gpuStt.model         | package | large-v3-turbo q5 (ggml) | The model file; about 0.6 GB on disk, 1 GB of VRAM |
 | search.enable       | bool | false  | Enable the SearXNG container |
 | search.port         | port | 8082   | SearXNG HTTP port (loopback-only) |
 | search.image        | string | `searxng/searxng:latest` | Container image |
