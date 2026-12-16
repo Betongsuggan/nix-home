@@ -387,7 +387,22 @@ in
   # Home Assistant with Whisper and Piper in Swedish and English
   # (modules/voice-assistant/SPEC.md)
   # The home's devices and automations (modules/home-automation/SPEC.md)
-  my.home-automation.enable = true;
+  my.home-automation = {
+    enable = true;
+    # What is otherwise clicked in Home Assistant, applied on every start
+    provision = {
+      enable = true;
+      # Deliberately small: only what the assistant is meant to use
+      exposed = [
+        "calendar.*"
+        "script.play_music"
+        "media_player.web_chrome_on_linux"
+      ];
+      # The plug this host is powered through, should it ever be added
+      neverExposed = [ "switch.*controller*" ];
+      aliases."media_player.web_chrome_on_linux" = [ "Datorn" ];
+    };
+  };
 
   my.voice-assistant = {
     enable = true;
