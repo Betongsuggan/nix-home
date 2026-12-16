@@ -188,10 +188,13 @@ async def aliases(session, declaration, dry):
         # that stands for the entity's own name
         current = entry.get("aliases") or []
         named = {alias for alias in current if isinstance(alias, str)}
-        missing = sorted(set(wanted) - named)
+        # Home Assistant matches aliases without regard to case; so does this
+        lower = {alias.lower() for alias in named}
+        missing = sorted(alias for alias in set(wanted) if alias.lower() not in lower)
         # Aliases given in the interface are kept; saying so is what lets
         # them be moved into the declaration
-        undeclared = sorted(named - set(wanted))
+        declared = {alias.lower() for alias in wanted}
+        undeclared = sorted(alias for alias in named if alias.lower() not in declared)
         if undeclared:
             print(f"aliases of {entity} that are not declared: {', '.join(undeclared)}")
         if missing:

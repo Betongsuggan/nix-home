@@ -400,7 +400,11 @@ in
       ];
       # The plug this host is powered through, should it ever be added
       neverExposed = [ "switch.*controller*" ];
-      aliases."media_player.web_chrome_on_linux" = [ "Datorn" ];
+      aliases."media_player.web_chrome_on_linux" = [
+        "datorn"
+        "computer"
+        "laptop"
+      ];
     };
   };
 
