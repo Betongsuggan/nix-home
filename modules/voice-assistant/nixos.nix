@@ -34,6 +34,68 @@ let
   # This host's place on the home LAN (registry), where the room nodes are
   lan = selfLib.hosts.${config.my.common.host}.lan or null;
 
+  # ytmusic-play-check: asks yt-dlp for the audio of one track, the way Music
+  # Assistant's YouTube Music provider does, and files a Deck card when that
+  # fails twice. Exits non-zero then, so the unit shows as failed as well
+  playCheck =
+    let
+      check = cfg.music.playCheck;
+      deck = "${config.home-manager.users.${check.user}.home.path}/bin/deck";
+      title = "YouTube Music cannot play (yt-dlp)";
+    in
+    pkgs.writeShellApplication {
+      name = "ytmusic-play-check";
+      runtimeInputs = [
+        (pkgs.musicPkgs.python3.withPackages (p: [
+          p.yt-dlp
+          p.yt-dlp-ejs
+          p.bgutil-ytdlp-pot-provider
+        ]))
+        # yt-dlp solves YouTube's player challenges with it
+        pkgs.musicPkgs.deno
+        pkgs.coreutils
+        pkgs.curl
+        pkgs.jq
+      ];
+      text = ''
+        play() {
+          python -m yt_dlp --no-warnings --simulate --format bestaudio \
+            --extractor-args "youtubepot-bgutilhttp:base_url=http://127.0.0.1:${toString cfg.music.poTokenServer.port}" \
+            --print "%(format_id)s %(acodec)s" \
+            ${escapeShellArg "https://music.youtube.com/watch?v=${check.track}"} 2>&1
+        }
+
+        # Without a network there is nothing to conclude about yt-dlp
+        if ! curl -sf -m 10 -o /dev/null https://www.youtube.com/generate_204; then
+          echo "YouTube is not reachable; not checked"
+          exit 0
+        fi
+
+        if output=$(play) || { sleep 120; output=$(play); }; then
+          echo "plays: $output"
+          exit 0
+        fi
+        echo "$output"
+
+        if ${deck} board ${escapeShellArg check.board} --json \
+          | jq -e --arg title ${escapeShellArg title} \
+            'any(.[]; .title != "Done" and any(.cards[]?; .title == $title and (.archived | not)))' >/dev/null; then
+          echo "a card is already open"
+          exit 1
+        fi
+        {
+          echo "The daily check on $(uname -n) could not get the audio of a YouTube track, twice, with the yt-dlp that Music Assistant uses ($(python -m yt_dlp --version)). YouTube has most likely changed its player again."
+          echo
+          echo "Fix: \`nix flake update nixpkgs-music\` in nix-home, rebuild this host, then \`systemctl start ytmusic-play-check\`. If the newest yt-dlp still fails, wait for its next release; radio and podcasts are not affected."
+          echo
+          echo '```'
+          tail -n 15 <<<"$output"
+          echo '```'
+        } | ${deck} add ${escapeShellArg check.board} ${escapeShellArg check.stack} ${escapeShellArg title} -d - -l ${escapeShellArg check.label}
+        exit 1
+      '';
+    };
+
   languageType = types.submodule {
     options = {
       sttModel = mkOption {
@@ -151,6 +213,44 @@ in
           type = types.port;
           default = 4416;
           description = "Loopback port; the provider's default is `http://127.0.0.1:4416`.";
+        };
+      };
+
+      playCheck = {
+        enable = mkEnableOption ''
+          a daily check that YouTube Music can still be played, with the
+          same yt-dlp, solver and token server Music Assistant uses, and a
+          Deck card when it cannot: YouTube changes its player every few
+          weeks and playback then fails until yt-dlp is updated'';
+
+        user = mkOption {
+          type = types.str;
+          description = "The account the check runs as; it files the card with that user's `deck` (`my.deck`).";
+        };
+
+        board = mkOption {
+          type = types.str;
+          default = "nix-home";
+          description = "Deck board for the card.";
+        };
+
+        stack = mkOption {
+          type = types.str;
+          default = "To do";
+          description = "Stack on that board.";
+        };
+
+        label = mkOption {
+          type = types.str;
+          default = "health";
+          description = "Label put on the card; it has to exist on the board.";
+        };
+
+        track = mkOption {
+          type = types.str;
+          # The track Music Assistant itself uses for its Premium check
+          default = "dQw4w9WgXcQ";
+          description = "YouTube video id of the track that is asked for.";
         };
       };
 
@@ -357,6 +457,12 @@ in
 
     assertions = [
       {
+        assertion =
+          (cfg.music.enable && cfg.music.playCheck.enable)
+          -> (config.home-manager.users.${cfg.music.playCheck.user}.my.deck.enable or false);
+        message = "my.voice-assistant.music.playCheck files its card with the `deck` of ${cfg.music.playCheck.user}, who needs my.deck.enable";
+      }
+      {
         assertion = cfg.sso.enable -> config.my.sso.enable;
         message = "my.voice-assistant.sso needs my.sso on the same host (the client, group and role claim are provisioned there)";
       }
@@ -382,40 +488,58 @@ in
       uri = "tcp://127.0.0.1:${toString (localSttPort l)}";
     }) cfg.languages;
 
-    systemd.services = mkIf cfg.speechRouter.enable (
-      mapAttrs' (
-        language: l:
-        nameValuePair "speech-router-${language}" {
-          description = "Speech-to-text router (${language})";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "wyoming-faster-whisper-${language}.service" ];
+    systemd.services = mkMerge [
+      (mkIf (cfg.music.enable && cfg.music.playCheck.enable) {
+        ytmusic-play-check = {
+          description = "Check that YouTube Music can be played";
+          after = [
+            "network-online.target"
+            "podman-ytmusic-po-token.service"
+          ];
+          wants = [ "network-online.target" ];
           serviceConfig = {
-            ExecStart = escapeShellArgs (
-              [
-                (getExe speechRouter)
-                "--uri"
-                "tcp://127.0.0.1:${toString l.sttPort}"
-                "--local"
-                "tcp://127.0.0.1:${toString (localSttPort l)}"
-                "--remote"
-                cfg.speechRouter.remote
-                "--language"
-                language
-              ]
-              ++ optionals (cfg.speechRouter.wake != [ ]) ([ "--wake" ] ++ cfg.speechRouter.wake)
-            );
-            DynamicUser = true;
-            Restart = "on-failure";
-            RestartSec = 5;
+            Type = "oneshot";
+            ExecStart = getExe playCheck;
+            User = cfg.music.playCheck.user;
           };
-        }
-      ) cfg.languages
-    );
+        };
+      })
+      (mkIf cfg.speechRouter.enable (
+        mapAttrs' (
+          language: l:
+          nameValuePair "speech-router-${language}" {
+            description = "Speech-to-text router (${language})";
+            wantedBy = [ "multi-user.target" ];
+            after = [ "wyoming-faster-whisper-${language}.service" ];
+            serviceConfig = {
+              ExecStart = escapeShellArgs (
+                [
+                  (getExe speechRouter)
+                  "--uri"
+                  "tcp://127.0.0.1:${toString l.sttPort}"
+                  "--local"
+                  "tcp://127.0.0.1:${toString (localSttPort l)}"
+                  "--remote"
+                  cfg.speechRouter.remote
+                  "--language"
+                  language
+                ]
+                ++ optionals (cfg.speechRouter.wake != [ ]) ([ "--wake" ] ++ cfg.speechRouter.wake)
+              );
+              DynamicUser = true;
+              Restart = "on-failure";
+              RestartSec = 5;
+            };
+          }
+        ) cfg.languages
+      ))
+    ];
 
     services.music-assistant = mkIf cfg.music.enable {
       enable = true;
-      # 26.05's 2.8 does not build (the tests of its dependency gql fail)
-      package = pkgs.unstable.music-assistant;
+      # Its own pin (flake input nixpkgs-music); 26.05's 2.8 does not build
+      # either (the tests of its dependency gql fail)
+      package = pkgs.musicPkgs.music-assistant;
       inherit (cfg.music) providers;
     };
 
@@ -424,6 +548,15 @@ in
       containers.ytmusic-po-token = {
         inherit (cfg.music.poTokenServer) image;
         ports = [ "127.0.0.1:${toString cfg.music.poTokenServer.port}:4416" ];
+      };
+    };
+
+    systemd.timers.ytmusic-play-check = mkIf (cfg.music.enable && cfg.music.playCheck.enable) {
+      description = "Daily check that YouTube Music can be played";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 05:30:00";
+        Persistent = true;
       };
     };
 

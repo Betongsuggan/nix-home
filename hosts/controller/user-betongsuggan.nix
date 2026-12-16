@@ -8,6 +8,9 @@
   ];
 
   my.sops.enable = true;
+  # `deck` for this account: the voice assistant's daily YouTube Music check
+  # files its card with it (modules/deck/SPEC.md)
+  my.deck.enable = true;
   #chromium.enable = true;
   #notifications.enable = true;
 

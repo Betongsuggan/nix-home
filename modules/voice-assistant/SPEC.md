@@ -1,3 +1,4 @@
+| music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
 | music.poTokenServer.enable / image / port | bool / string / port | on with `ytmusic` / upstream image 2.0.2 / 4416 | The token server YouTube Music needs, as a container |
 | music.enable | bool | false | Music Assistant on this host |
 | music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
@@ -65,7 +66,14 @@ Once, in its interface:
 
 **YouTube Music** additionally needs a token server (YouTube's proof-of-origin tokens), which the provider checks at `http://127.0.0.1:4416` before it lets itself be set up. It is not in nixpkgs, so `music.poTokenServer` (on whenever `ytmusic` is among the providers) runs the upstream container image with podman, on loopback, pinned by digest to the version of the yt-dlp plugin in Music Assistant's environment. After a Music Assistant upgrade, check that plugin's version and bump the image with it.
 
-Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.unstable.music-assistant`: nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
+Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.musicPkgs.music-assistant`, from a pin of its own (flake input `nixpkgs-music`, `overlays/music.nix`); nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
+
+### When YouTube Music stops playing
+
+YouTube Music has no interface for outside players. The provider imitates a browser: a login cookie, the token server, and yt-dlp's solver for the puzzles in YouTube's player code, which YouTube changes every few weeks. Playback then fails ("this media item cannot be played"; `Error solving ... challenge requests` in `journalctl -u music-assistant`) until yt-dlp is newer than the change.
+
+- **Fix**: `nix flake update nixpkgs-music`, rebuild this host. Nothing else in the fleet comes from that input. If the plugin `bgutil-ytdlp-pot-provider` in the new set has another version, bump `music.poTokenServer.image` to match
+- **Notice**: `music.playCheck` runs `ytmusic-play-check` daily at 05:30 as `playCheck.user`: it asks the same yt-dlp, solver and token server for the audio of one track (twice, two minutes apart), and on failure files one card on the Deck board (none while one is open) and leaves the unit failed. `systemctl start ytmusic-play-check` runs it now. It does not use the login cookie, so an expired cookie is not caught: that shows as a provider error in Music Assistant, and is fixed by pasting a new cookie
 
 ## Speech router
 

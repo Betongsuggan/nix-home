@@ -4,6 +4,11 @@
   inputs = {
     nixpkgs.url = "nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
+    # Music Assistant alone (modules/voice-assistant): its YouTube Music source
+    # breaks whenever YouTube changes its player, and the fix is a newer
+    # yt-dlp. `nix flake update nixpkgs-music` gets it without moving
+    # anything else that comes from unstable
+    nixpkgs-music.url = "nixpkgs/nixos-unstable";
 
     # Kernel pin for island-stationary. Its keyboard and mouse receivers sit in
     # the monitor's USB hub, which reaches the machine only through the RTX
