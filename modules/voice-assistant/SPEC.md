@@ -1,3 +1,4 @@
+| nodes | attrs | `lib.voiceNodes` | Room nodes by name with their LAN `address`; let through to the vhost |
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
 | speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
@@ -36,6 +37,17 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
+## Adding a room node
+
+A node is an ESPHome voice satellite on the home Wi-Fi, e.g. the Home Assistant Voice Preview Edition.
+
+1. Power it and give it the Wi-Fi: the Home Assistant phone app finds it over Bluetooth (Settings → Devices & services shows it as discovered), or `https://assistant.<domain>` in Chrome does the same
+2. Home Assistant then finds it on the network (mDNS, UDP 5353 is open on the LAN side) and offers the voice setup wizard: pick the assistant and a wake word. If it is not found, add the **ESPHome** integration by hand with the node's IP address
+3. On the router, make its address a DHCP reservation. Add it to the registry (`devices` in `lib/default.nix`: `type = "voice-node"`, `description`, `address`, `mac`) and rebuild this host. Until then the node hears and Home Assistant understands, but **the node stays silent**: it fetches the spoken answer from `https://assistant.<domain>`, and only registered node addresses (and the tailnet) are let through
+4. In the device's settings: a second wake word mapped to the other language's assistant
+
+How a node reaches Home Assistant: the LAN's resolver (`my.dns-filter`) answers `assistant.<domain>` with this host's LAN address, so the node gets the same name and certificate as everyone else; tailnet devices keep getting the tailnet address from MagicDNS.
+
 ## Speech router
 
 The always-on host can only run a small Whisper model (about 2 s per request, some misheard words). With `speechRouter.enable`, each language's port (10300, 10301) is served by `speech-router` instead, and the local Whisper moves ten ports up (10310, 10311); Home Assistant keeps its entries.
@@ -70,4 +82,4 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 ## Not here yet
 
 - Waking desktop already at the wake word (needs a room node; today the first request wakes it)
-- Room nodes (discovery needs mDNS on the LAN), Music Assistant
+- Music Assistant

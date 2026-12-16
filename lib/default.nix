@@ -246,6 +246,11 @@ let
       owner = lib.findFirst (h: (hosts.${h}.plug or null) == name) null (lib.attrNames hosts);
     }
   ) (lib.filterAttrs (_: d: (d.type or null) == "shelly-plug") devices);
+
+  # The voice assistant's room nodes (modules/voice-assistant): devices of
+  # type `voice-node` with a DHCP-reserved `address`, e.g.
+  #   kitchen = { type = "voice-node"; description = "..."; address = "192.168.50.x"; mac = "..."; };
+  voiceNodes = lib.filterAttrs (_: d: (d.type or null) == "voice-node") devices;
 in
 rec {
   inherit
@@ -255,6 +260,7 @@ rec {
     hosts
     operator
     plugs
+    voiceNodes
     ;
 
   # For the NixOS half of a module whose switch lives in Home Manager: true

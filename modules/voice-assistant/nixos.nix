@@ -31,6 +31,9 @@ let
   # takes the language's port: Home Assistant keeps talking to the same one
   localSttPort = l: if cfg.speechRouter.enable then l.sttPort + 10 else l.sttPort;
 
+  # This host's place on the home LAN (registry), where the room nodes are
+  lan = selfLib.hosts.${config.my.common.host}.lan or null;
+
   languageType = types.submodule {
     options = {
       sttModel = mkOption {
@@ -97,6 +100,19 @@ in
         The languages the assistant listens and answers in, by Whisper
         language code. Each gets its own speech-to-text and text-to-speech
         service; an Assist pipeline in Home Assistant picks one pair.
+      '';
+    };
+
+    nodes = mkOption {
+      type = types.attrsOf (types.attrsOf types.str);
+      default = selfLib.voiceNodes;
+      defaultText = literalExpression "lib.voiceNodes";
+      description = ''
+        The room nodes (ESPHome voice satellites) on the home LAN, by name,
+        each with its DHCP-reserved `address`. Home Assistant connects out
+        to a node, but a node fetches what it should say from Home
+        Assistant: these addresses are let through to the vhost, and the
+        LAN's resolver answers `domain` with this host's LAN address.
       '';
     };
 
@@ -315,6 +331,17 @@ in
       ) cfg.languages
     );
 
+    # On the LAN the name has to lead to this host directly: the public
+    # record points at the WAN address, which a LAN device cannot use
+    my.dns-filter.customDomains = mkIf (lan != null && config.my.dns-filter.enable) {
+      ${cfg.domain} = lan.address;
+    };
+
+    # Home Assistant finds new nodes by mDNS
+    networking.firewall.interfaces = mkIf (lan != null) {
+      ${lan.interface}.allowedUDPPorts = [ 5353 ];
+    };
+
     services.wyoming.piper.servers = mapAttrs (_: l: {
       enable = true;
       inherit (l) voice;
@@ -326,7 +353,7 @@ in
       vhosts.voice-assistant = {
         inherit (cfg) domain;
         upstream = "http://127.0.0.1:${toString cfg.port}";
-        extraConfig = selfLib.tailnet.nginxAllowOnly [ ];
+        extraConfig = selfLib.tailnet.nginxAllowOnly (mapAttrsToList (_: node: node.address) cfg.nodes);
       };
     };
   };
