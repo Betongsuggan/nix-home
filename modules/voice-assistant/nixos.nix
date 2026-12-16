@@ -419,6 +419,55 @@ in
           claims.groups = "ha_role";
           roles.admin = "admin";
         };
+        # What the language model calls to play something: Home Assistant's
+        # own play intent knows tracks, albums and artists but no radio
+        # stations or podcasts. A script exposed to Assist is a tool of the
+        # model, with these fields as its parameters
+        script = mkIf cfg.music.enable {
+          play_music = {
+            alias = "Play music";
+            description = "Play music, a radio station or a podcast on a speaker. Use this for every request to play or listen to something.";
+            icon = "mdi:music";
+            mode = "queued";
+            fields = {
+              media = {
+                name = "Media";
+                description = "What to play, as the user said it: the name of a song, album, artist, playlist, radio station or podcast";
+                required = true;
+                selector.text = { };
+              };
+              media_type = {
+                name = "Media type";
+                description = "The kind of thing asked for. `radio` for a radio station or channel (P1, P3, a station name), `podcast` for a podcast, `artist` when only an artist is named, `track` for a song";
+                required = true;
+                selector.select.options = [
+                  "track"
+                  "album"
+                  "artist"
+                  "playlist"
+                  "radio"
+                  "podcast"
+                ];
+              };
+              player = {
+                name = "Speaker";
+                description = "The media player to play on";
+                required = true;
+                selector.entity.domain = "media_player";
+              };
+            };
+            sequence = [
+              {
+                action = "music_assistant.play_media";
+                target.entity_id = "{{ player }}";
+                data = {
+                  media_id = "{{ media }}";
+                  media_type = "{{ media_type }}";
+                };
+              }
+            ];
+          };
+        };
         # Automations and scripts made in the UI live in the state directory
         "automation ui" = "!include automations.yaml";
         "script ui" = "!include scripts.yaml";

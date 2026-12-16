@@ -68,6 +68,14 @@ Once, in its interface:
 
 Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.musicPkgs.music-assistant`, from a pin of its own (flake input `nixpkgs-music`, `overlays/music.nix`); nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
 
+### Playing by voice
+
+Home Assistant's own play intent finds tracks, albums and artists but no radio stations or podcasts. The module therefore declares the script `script.play_music` (fields: what to play, its kind including `radio` and `podcast`, the speaker), which calls `music_assistant.play_media`. Exposed to the assistant it is a tool of the language model. Once, in the UI:
+
+1. In Music Assistant, per player: Settings → Players → the player → **expose to Home Assistant** (browser players are not passed on by default)
+2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**
+3. In the Ollama agent's instructions, a line such as: "To play anything, use the Play music tool. After starting or changing music, answer with one word." Without it the spoken reply talks over the music that has already started
+
 ### When YouTube Music stops playing
 
 YouTube Music has no interface for outside players. The provider imitates a browser: a login cookie, the token server, and yt-dlp's solver for the puzzles in YouTube's player code, which YouTube changes every few weeks. Playback then fails ("this media item cannot be played"; `Error solving ... challenge requests` in `journalctl -u music-assistant`) until yt-dlp is newer than the change.
