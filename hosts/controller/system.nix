@@ -399,10 +399,27 @@ in
         "calendar.personal"
         "calendar.contact_birthdays"
         "script.play_music"
+        # To-do lists the assistant may read and add to: the household's
+        # lists and the Deck inbox
+        "todo.shopping_list"
+        "todo.tasks"
+        "todo.deck_inbox"
         "media_player.web_chrome_on_linux"
       ];
       # The plug this host is powered through, should it ever be added
-      neverExposed = [ "switch.*controller*" ];
+      neverExposed = [
+        "switch.*controller*"
+        # The project boards came in as to-do lists (Deck over CalDAV).
+        # Exposed, the assistant could also add and tick cards on them;
+        # there is no read-only exposure
+        "todo.deck_projects"
+        "todo.deck_nix_home"
+        "todo.deck_home"
+        "todo.deck_de_cloud"
+        "todo.deck_ai_lab"
+        "todo.deck_cloud_inventory"
+        "todo.deck_device_inventory"
+      ];
       aliases."media_player.web_chrome_on_linux" = [
         "datorn"
         "computer"
