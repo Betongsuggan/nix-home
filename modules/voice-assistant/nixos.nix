@@ -202,6 +202,14 @@ in
         redirectUrls = [ "https://${cfg.domain}/auth/oidc/callback" ];
         landing = "https://${cfg.domain}/";
         public = true;
+        # The integration asks for `groups`; Kanidm only hands out scopes
+        # that are granted outright, not the supplementary ones
+        scopes = [
+          "openid"
+          "profile"
+          "email"
+          "groups"
+        ];
         settings.claimMaps.ha_role = {
           joinType = "array";
           valuesByGroup.${cfg.sso.adminGroup} = [ "admin" ];
