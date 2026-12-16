@@ -393,6 +393,13 @@ in
       };
     };
 
+    llmUrl = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "http://127.0.0.1:11434";
+      description = "Address of the Ollama server the assistant's language model runs on, as Home Assistant reaches it.";
+    };
+
     backupPaths = mkOption {
       type = types.listOf types.str;
       readOnly = true;
@@ -534,6 +541,39 @@ in
         "scene ui" = "!include scenes.yaml";
       };
     };
+
+    # What the interface would be clicked for, when Home Assistant is set up
+    # from a declaration (modules/home-automation): the speech services,
+    # the language model's server and the fleet's tools
+    my.home-automation.provision.entries =
+      concatLists (
+        mapAttrsToList (
+          _: l:
+          map
+            (port: rec {
+              domain = "wyoming";
+              match = {
+                host = "127.0.0.1";
+                inherit port;
+              };
+              steps = [ match ];
+            })
+            [
+              l.sttPort
+              l.ttsPort
+            ]
+        ) cfg.languages
+      )
+      ++ optional config.my.fleet-actions.gateway.enable rec {
+        domain = "mcp";
+        match.url = "http://127.0.0.1:${toString config.my.fleet-actions.gateway.port}/mcp";
+        steps = [ match ];
+      }
+      ++ optional (cfg.llmUrl != null) rec {
+        domain = "ollama";
+        match.url = cfg.llmUrl;
+        steps = [ match ];
+      };
 
     services.home-assistant.customComponents = optional cfg.sso.enable pkgs.home-assistant-custom-components.auth_oidc;
 

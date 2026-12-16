@@ -392,6 +392,10 @@ in
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
+      # First run with the entries declared: only report what the job
+      # thinks is missing, so a mismatch with the hand-made entries cannot
+      # create duplicates
+      createEntries = false;
       # Deliberately small: only what the assistant is meant to use
       exposed = [
         # One line per calendar: a new one in Nextcloud stays hidden until
@@ -430,6 +434,8 @@ in
 
   my.voice-assistant = {
     enable = true;
+    # Ollama on desktop, through the wake-proxy on this host
+    llmUrl = "http://127.0.0.1:11434";
     # Listening goes to desktop's graphics card whenever desktop answers; a
     # request that finds it asleep is heard here and wakes it for the next
     # Music Assistant at music.rydback.net: radio, podcasts, YouTube Music

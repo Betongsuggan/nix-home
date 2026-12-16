@@ -34,6 +34,10 @@ let
         # Handed to the unit as a credential
         password_file = "/run/credentials/ha-provision.service/owner-password";
       };
+      storage = "${config.services.home-assistant.configDir}/.storage";
+      create_entries = cfg.provision.createEntries;
+      inherit (cfg.provision) entries;
+      secrets = mapAttrs (name: _: "/run/credentials/ha-provision.service/${name}") cfg.provision.secrets;
       expose_new = cfg.provision.exposeNew;
       exposed = cfg.provision.exposed;
       never_exposed = cfg.provision.neverExposed;
@@ -75,6 +79,46 @@ in
           default = "sv";
           description = "Interface language given to a newly created owner.";
         };
+      };
+
+      entries = mkOption {
+        type = types.listOf (
+          types.submodule {
+            options = {
+              domain = mkOption {
+                type = types.str;
+                description = "The integration, as in `integrations`.";
+              };
+              match = mkOption {
+                type = types.attrsOf (types.either types.str types.int);
+                description = "What tells this entry from others of the integration: fields of its stored data (host and port, a URL). An entry that has them exists already.";
+              };
+              steps = mkOption {
+                type = types.listOf types.attrs;
+                description = "The answers to the integration's setup dialogue, one attrset per page. A value `{ secret = \"name\"; }` is read from `secrets.<name>`.";
+              };
+            };
+          }
+        );
+        default = [ ];
+        description = ''
+          Integrations set up in Home Assistant (config entries) that
+          `ha-provision` creates when they are missing, by answering the
+          integration's own setup dialogue. Existing entries are never
+          changed or removed.
+        '';
+      };
+
+      createEntries = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Create missing entries. Off: they are only reported (`journalctl -u ha-provision`), to check a declaration against entries made by hand before it may add anything.";
+      };
+
+      secrets = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        description = "Files with secrets that `entries` steps refer to by name.";
       };
 
       exposeNew = mkOption {
@@ -168,8 +212,13 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = "${getExe provision} ${declaration}";
-        LoadCredential = "owner-password:${cfg.provision.owner.passwordFile}";
-        DynamicUser = true;
+        LoadCredential = [
+          "owner-password:${cfg.provision.owner.passwordFile}"
+        ]
+        ++ mapAttrsToList (name: file: "${name}:${file}") cfg.provision.secrets;
+        # As Home Assistant's own user: which entries exist is only told
+        # by its state files, which nobody else may read
+        User = "hass";
       };
     };
 

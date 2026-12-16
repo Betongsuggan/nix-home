@@ -9,8 +9,17 @@ uses, so that an empty instance ends up like the old one.
 
 DECLARATION.json:
   { url, owner: { name, username, password_file, language },
+    storage: path of Home Assistant's .storage directory (read only),
+    secrets: { name: file },
+    create_entries: bool (false: missing entries are only reported),
+    entries: [ { domain, match: { key: value }, steps: [ { field: value } ] } ],
     expose_new: bool, exposed: [glob..], never_exposed: [glob..],
     aliases: { entity_id: [alias..] } }
+
+An entry is an integration set up in the interface (a "config entry"). One
+is created by answering the integration's own setup dialogue with `steps`,
+unless an entry of that domain whose stored data contains `match` exists.
+A value `{"secret": name}` in a step is read from that secret's file.
 
 What the declaration does not name is left alone. On an instance that has
 never been set up, the owner account is created first (the onboarding).
@@ -39,6 +48,7 @@ class Session:
         self.token = None
         self.socket = None
         self.counter = 0
+        self.failed = False
 
     async def wait_until_up(self):
         deadline = asyncio.get_running_loop().time() + START_TIMEOUT
@@ -135,6 +145,67 @@ def matches(entity, patterns):
     return any(fnmatch.fnmatchcase(entity, pattern) for pattern in patterns)
 
 
+def stored_entries(declaration):
+    """The config entries as Home Assistant has them on disk. The API tells
+    an entry's title but not its data, and a title is not an identity: two
+    services of one kind have the same."""
+    path = Path(declaration["storage"]) / "core.config_entries"
+    if not path.exists():
+        return []
+    return json.loads(path.read_text())["data"]["entries"]
+
+
+def resolved(step, secrets):
+    """A step with its secrets filled in."""
+    return {
+        field: Path(secrets[value["secret"]]).read_text().strip()
+        if isinstance(value, dict) and "secret" in value
+        else value
+        for field, value in step.items()
+    }
+
+
+async def entries(session, declaration, dry):
+    """Integrations that are declared and missing are set up by answering
+    their setup dialogue."""
+    existing = stored_entries(declaration)
+    headers = {"Authorization": f"Bearer {session.token}"}
+    flows = f"{session.url}/api/config/config_entries/flow"
+    for entry in declaration["entries"]:
+        label = f"{entry['domain']} {json.dumps(entry['match'], sort_keys=True)}"
+        if any(
+            stored["domain"] == entry["domain"]
+            and all(stored["data"].get(key) == value for key, value in entry["match"].items())
+            for stored in existing
+        ):
+            continue
+        print(f"entry missing: {label}")
+        if dry or not declaration["create_entries"]:
+            continue
+        async with session.http.post(
+            flows, json={"handler": entry["domain"]}, headers=headers
+        ) as response:
+            result = await response.json()
+        for step in entry["steps"]:
+            if result.get("type") != "form":
+                break
+            async with session.http.post(
+                f"{flows}/{result['flow_id']}",
+                json=resolved(step, declaration["secrets"]),
+                headers=headers,
+            ) as response:
+                result = await response.json()
+        if result.get("type") == "create_entry":
+            print(f"entry created: {label} ({result.get('title')})")
+        else:
+            # Left unfinished dialogues would pile up in the interface
+            if result.get("type") == "form":
+                await session.http.delete(f"{flows}/{result['flow_id']}", headers=headers)
+            reason = result.get("errors") or result.get("reason") or result.get("message") or result
+            print(f"entry NOT created: {label}: {reason}")
+            session.failed = True
+
+
 async def exposure(session, declaration, dry):
     """New entities are not handed to the assistant by themselves; what is
     declared as exposed is, what is declared as never is not."""
@@ -223,10 +294,14 @@ async def provision(declaration, dry):
         if not await session.onboard(owner, password):
             await session.login(owner, password)
         await session.connect()
+        await entries(session, declaration, dry)
         await exposure(session, declaration, dry)
         await aliases(session, declaration, dry)
         await session.socket.close()
+        failed = session.failed
     print("ha-provision: done" + (" (dry run, nothing changed)" if dry else ""))
+    if failed:
+        sys.exit("ha-provision: not everything could be set up, see above")
 
 
 def main():

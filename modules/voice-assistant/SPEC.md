@@ -1,3 +1,4 @@
+| llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
 | music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
