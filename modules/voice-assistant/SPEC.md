@@ -47,6 +47,10 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | music.enable | bool | false | Music Assistant on this host |
 | music.domain / port / streamPort | string / port / port | `music.<domain>` / 8095 / 8097 | Interface behind the proxy; stream port open on the LAN side |
 | music.providers | list of str | radio, podcasts, YouTube Music, Home Assistant, metadata | Providers whose dependencies are installed |
+| music.provision.enable / dryRun | bool / bool | false / false | Set Music Assistant up from the declaration after every start (`ma-provision`); dry run only reports |
+| music.provision.admin / adminPasswordFile | strings | the operator / vault `services/music-assistant/admin-password` | The admin it logs in as, or creates on an empty instance |
+| music.provision.sources | list of str | `[ "radiobrowser" ]` | Sources and plugins set up without any input |
+| music.provision.homeAssistantTokenFile | null or string | null | A long-lived Home Assistant token; with it the Home Assistant plugin is declared too |
 | backupPaths | list (read-only) | Home Assistant's state directory | For the host's backup |
 
 ## Adding a room node
@@ -74,6 +78,16 @@ Once, in its interface:
 **YouTube Music** additionally needs a token server (YouTube's proof-of-origin tokens), which the provider checks at `http://127.0.0.1:4416` before it lets itself be set up. It is not in nixpkgs, so `music.poTokenServer` (on whenever `ytmusic` is among the providers) runs the upstream container image with podman, on loopback, pinned by digest to the version of the yt-dlp plugin in Music Assistant's environment. After a Music Assistant upgrade, check that plugin's version and bump the image with it.
 
 Only providers listed in `music.providers` have their dependencies installed. The package is `pkgs.musicPkgs.music-assistant`, from a pin of its own (flake input `nixpkgs-music`, `overlays/music.nix`); nixpkgs 26.05's 2.8.7 does not build (the tests of its dependency `gql` fail).
+
+### Declared setup
+
+`music.provision.enable` runs `ma-provision` after every start of Music Assistant: it logs in as the admin with the password from the vault (on an instance without users it creates that admin) and applies, through the API the interface uses:
+
+- the addresses Music Assistant hands out (`https://music.<domain>` as base and external URL), kept equal to the declaration
+- the sources and plugins in `music.provision.sources`, set up when there is none of that kind; an existing one is left alone
+- the Home Assistant plugin, when `homeAssistantTokenFile` is set
+
+It reports sources and plugins that exist without being declared. Not covered: YouTube Music (its login is a cookie pasted by hand, and it expires), the browser login that links Home Assistant to Music Assistant, per-player settings, and the library, favourites and playlists, which are data and in the backup. The settings file itself cannot be written from Nix: its secrets are encrypted with a key in the state directory.
 
 ### Playing by voice
 

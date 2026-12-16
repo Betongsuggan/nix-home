@@ -110,6 +110,46 @@ let
     match.url = cfg.llmUrl;
   };
 
+  # ma-provision DECLARATION.json: sets up through Music Assistant's API what
+  # its interface would otherwise be clicked for
+  musicProvision = pkgs.writers.writePython3Bin "ma-provision" {
+    libraries = [ pkgs.python3Packages.aiohttp ];
+    flakeIgnore = [
+      "E501"
+      "W503"
+    ];
+  } (builtins.readFile ./ma-provision.py);
+
+  musicDeclaration = pkgs.writeText "ma-provision.json" (
+    builtins.toJSON {
+      url = "http://127.0.0.1:${toString cfg.music.port}";
+      admin = {
+        username = cfg.music.provision.admin;
+        password_file = "/run/credentials/ma-provision.service/admin-password";
+      };
+      secrets.home-assistant-token = "/run/credentials/ma-provision.service/home-assistant-token";
+      # The addresses it hands out in links: its name, never the LAN address
+      # and port it finds by itself, which are closed from outside this host
+      core.webserver = {
+        base_url = "https://${cfg.music.domain}";
+        external_url = "https://${cfg.music.domain}";
+      };
+      providers =
+        map (domain: {
+          inherit domain;
+          values = { };
+        }) cfg.music.provision.sources
+        ++ optional (cfg.music.provision.homeAssistantTokenFile != null) {
+          domain = "hass";
+          values = {
+            url = "https://${cfg.domain}";
+            verify_ssl = true;
+            token.secret = "home-assistant-token";
+          };
+        };
+    }
+  );
+
   languageType = types.submodule {
     options = {
       sttModel = mkOption {
@@ -273,6 +313,46 @@ in
           the play tool's description, so that the language model asks for
           a radio station and not for a song of that name.
         '';
+      };
+
+      provision = {
+        enable = mkEnableOption ''
+          setting up Music Assistant from this declaration after every
+          start: `ma-provision` logs in as its admin (and creates that
+          account on an empty instance) and applies the addresses it gives
+          out and the sources and plugins that need no interactive login'';
+
+        admin = mkOption {
+          type = types.str;
+          default = selfLib.operator.login;
+          defaultText = literalExpression "lib.operator.login";
+          description = "Login name of Music Assistant's admin.";
+        };
+
+        adminPasswordFile = mkOption {
+          type = types.str;
+          default = config.sops.secrets."music-assistant-admin-password".path;
+          defaultText = literalExpression ''config.sops.secrets."music-assistant-admin-password".path'';
+          description = "File with the admin's password. By default from the vault: `services/music-assistant/admin-password` in the host's secrets file.";
+        };
+
+        sources = mkOption {
+          type = types.listOf types.str;
+          default = [ "radiobrowser" ];
+          description = "Music sources and plugins that are set up without any input (radio, podcast search), by provider name; each has to be in `music.providers`. YouTube Music is not one of them: its login is a cookie pasted by hand.";
+        };
+
+        homeAssistantTokenFile = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          description = "File with a long-lived Home Assistant access token. With it the Home Assistant plugin (which makes the room nodes players) is declared; without it that plugin stays a step in the interface.";
+        };
+
+        dryRun = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Only report what would change (`journalctl -u ma-provision`).";
+        };
       };
 
       defaultMix = mkOption {
@@ -737,6 +817,31 @@ in
     }) cfg.languages;
 
     systemd.services = mkMerge [
+      # After every start of Music Assistant, and when the declaration changes
+      (mkIf (cfg.music.enable && cfg.music.provision.enable) {
+        ma-provision = {
+          description = "Set up Music Assistant from its declaration";
+          wantedBy = [
+            "music-assistant.service"
+            "multi-user.target"
+          ];
+          after = [ "music-assistant.service" ];
+          partOf = [ "music-assistant.service" ];
+          restartTriggers = [ musicDeclaration ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${getExe musicProvision} ${musicDeclaration}${optionalString cfg.music.provision.dryRun " --dry-run"}";
+            LoadCredential = [
+              "admin-password:${cfg.music.provision.adminPasswordFile}"
+            ]
+            ++ optional (
+              cfg.music.provision.homeAssistantTokenFile != null
+            ) "home-assistant-token:${cfg.music.provision.homeAssistantTokenFile}";
+            DynamicUser = true;
+          };
+        };
+      })
       (mkIf (cfg.music.enable && cfg.music.playCheck.enable) {
         ytmusic-play-check = {
           description = "Check that YouTube Music can be played";
@@ -782,6 +887,12 @@ in
         ) cfg.languages
       ))
     ];
+
+    sops.secrets."music-assistant-admin-password" =
+      mkIf (cfg.music.enable && cfg.music.provision.enable)
+        {
+          key = "services/music-assistant/admin-password";
+        };
 
     services.music-assistant = mkIf cfg.music.enable {
       enable = true;
