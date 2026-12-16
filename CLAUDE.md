@@ -42,6 +42,15 @@ a pure refactor must leave every drvPath unchanged. Never run
 
 When we're creating new modules, it is important that TO AS BIG EXTENT POSSIBLE use the nix programming language to define it.
 
+Everything we set up is declared in Nix; nothing is left as a manual step if it can be avoided. A host or a service must come
+back from an empty state by a rebuild, not by someone repeating clicks. That includes what an application keeps in its own
+state and would normally be set in its web interface (accounts, integrations, connections between services, settings): declare
+it and apply it through the application's API from a unit (`ha-provision` in `modules/home-automation` and `ma-provision` in
+`modules/voice-assistant` are the pattern), with secrets from the vault. Before giving the user a "click this in the UI" step,
+check whether it can be declared and do that instead. When something truly cannot be (an on-screen pairing, a login cookie
+that expires), say so, keep it in the backup, and list it in the module's `SPEC.md` as a manual step with the reason. A first
+run against a setup made by hand is a dry run that reports differences, so a declaration never overwrites or duplicates it.
+
 It is EXTREMELY important that you are critical to any existing and suggested solutions and give suggestions on what would be
 a more idiomatic way of doing it in terms of usage pattern, Nixos idiomatics, Linux mindset.
 
