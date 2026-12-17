@@ -40,33 +40,37 @@ let
   # `<name>-proxy` (systemd-socket-proxyd), which starts the container on a
   # loopback port of its own; when the proxy has seen no connection for the
   # idle time it exits and the container, StopWhenUnneeded, stops with it.
-  # Idle they cost about 10 W between them (desktop plug, 2026-12-17).
-  onDemand = filterAttrs (_: s: s.enable) {
-    comfyui = {
-      inherit (cfg.comfyui) enable port;
-      listen = "0.0.0.0";
-    };
-    speaches = {
-      inherit (cfg.voice) enable port;
-      listen = "0.0.0.0";
-    };
-    searxng = {
-      inherit (cfg.search) enable port;
-      listen = "127.0.0.1";
-    };
-    tika = {
-      inherit (cfg.documents) enable port;
-      listen = "127.0.0.1";
-    };
-    jupyter = {
-      inherit (cfg.codeInterpreter) enable port;
-      listen = "127.0.0.1";
-    };
-  };
-  demand = cfg.onDemand.idleTimeout != null;
-  # Where the container itself listens: behind the proxy when on demand
-  inner = port: if demand then port + 10000 else port;
-  innerHost = if demand then "127.0.0.1" else "0.0.0.0";
+  # Only ComfyUI by default: resident, its ROCm context keeps the graphics
+  # card out of its deep idle, 9 W on the desktop plug (2026-12-17); the
+  # other four measured nothing, so they are not worth a cold start.
+  onDemand =
+    filterAttrs
+      (name: s: s.enable && cfg.onDemand.idleTimeout != null && elem name cfg.onDemand.containers)
+      {
+        comfyui = {
+          inherit (cfg.comfyui) enable port;
+          listen = "0.0.0.0";
+        };
+        speaches = {
+          inherit (cfg.voice) enable port;
+          listen = "0.0.0.0";
+        };
+        searxng = {
+          inherit (cfg.search) enable port;
+          listen = "127.0.0.1";
+        };
+        tika = {
+          inherit (cfg.documents) enable port;
+          listen = "127.0.0.1";
+        };
+        jupyter = {
+          inherit (cfg.codeInterpreter) enable port;
+          listen = "127.0.0.1";
+        };
+      };
+  # Where a container itself listens: behind the proxy when on demand
+  inner = name: port: if onDemand ? ${name} then port + 10000 else port;
+  innerHost = name: if onDemand ? ${name} then "127.0.0.1" else "0.0.0.0";
   # `docker run` returns before the application listens; the container's
   # ExecStartPost holds the start job (and with it the proxy's first
   # connection) until the port answers
@@ -158,7 +162,7 @@ in
       );
     }
     {
-      config = mkIf (cfg.enable && demand) {
+      config = mkIf (cfg.enable && onDemand != { }) {
         systemd.sockets = mapAttrs' (
           name: s:
           nameValuePair "${name}-proxy" {
@@ -175,14 +179,14 @@ in
               requires = [ "${name}.service" ];
               after = [ "${name}.service" ];
               serviceConfig = {
-                ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${cfg.onDemand.idleTimeout} 127.0.0.1:${toString (inner s.port)}";
+                ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${cfg.onDemand.idleTimeout} 127.0.0.1:${toString (inner name s.port)}";
                 DynamicUser = true;
               };
             }
           ) onDemand)
           (mapAttrs (name: s: {
             unitConfig.StopWhenUnneeded = true;
-            serviceConfig.ExecStartPost = "${waitForPort} ${toString (inner s.port)}";
+            serviceConfig.ExecStartPost = "${waitForPort} ${toString (inner name s.port)}";
           }) onDemand)
         ];
         virtualisation.oci-containers.containers = mapAttrs (_: _: { autoStart = false; }) onDemand;
@@ -248,19 +252,35 @@ in
       '';
     };
 
-    onDemand.idleTimeout = mkOption {
-      type = types.nullOr types.str;
-      default = "15min";
-      example = "1h";
-      description = ''
-        The sidecar containers (ComfyUI, Speaches, SearXNG, Tika, Jupyter)
-        run only while someone uses them: a socket on each one's port starts
-        the container at the first connection, and it stops again after this
-        long (a systemd time span) without one. Idle they draw about 10 W
-        between them. The first request after a stop waits for the start
-        (ComfyUI up to a minute, the others seconds). null keeps them running
-        all the time.
-      '';
+    onDemand = {
+      containers = mkOption {
+        type = types.listOf (
+          types.enum [
+            "comfyui"
+            "speaches"
+            "searxng"
+            "tika"
+            "jupyter"
+          ]
+        );
+        default = [ "comfyui" ];
+        description = ''
+          Sidecar containers that run only while someone uses them: a socket
+          on the container's port starts it at the first connection, and it
+          stops again after `idleTimeout` without one. ComfyUI by default:
+          resident, it keeps the graphics card out of its deep idle (9 W on
+          the desktop, 2026-12-17); the other four cost nothing measurable
+          while idle. The first request after a stop waits for the start
+          (ComfyUI up to a minute, the others seconds).
+        '';
+      };
+
+      idleTimeout = mkOption {
+        type = types.nullOr types.str;
+        default = "15min";
+        example = "1h";
+        description = "How long (a systemd time span) an on-demand container stays up after its last connection. null keeps every container running all the time.";
+      };
     };
 
     comfyui = {
@@ -915,9 +935,9 @@ in
             "python"
             "main.py"
             "--listen"
-            innerHost
+            (innerHost "comfyui")
             "--port"
-            (toString (inner cfg.comfyui.port))
+            (toString (inner "comfyui" cfg.comfyui.port))
             "--lowvram"
           ];
         };
@@ -927,8 +947,8 @@ in
           image = cfg.voice.image;
           pull = "always";
           environment = {
-            UVICORN_HOST = innerHost;
-            UVICORN_PORT = toString (inner cfg.voice.port);
+            UVICORN_HOST = innerHost "speaches";
+            UVICORN_PORT = toString (inner "speaches" cfg.voice.port);
           };
           volumes = [ "${cfg.voice.dataDir}:/home/ubuntu/.cache/huggingface" ];
           extraOptions = [ "--network=host" ];
@@ -938,7 +958,7 @@ in
           serviceName = "searxng";
           image = cfg.search.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString (inner cfg.search.port)}:8080" ];
+          ports = [ "127.0.0.1:${toString (inner "searxng" cfg.search.port)}:8080" ];
           environment.SEARXNG_BASE_URL = "http://localhost:${toString cfg.search.port}/";
           volumes = [
             "${./searxng}/settings.yml:/etc/searxng/settings.yml:ro"
@@ -955,14 +975,14 @@ in
           serviceName = "tika";
           image = cfg.documents.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString (inner cfg.documents.port)}:9998" ];
+          ports = [ "127.0.0.1:${toString (inner "tika" cfg.documents.port)}:9998" ];
         };
 
         jupyter = mkIf cfg.codeInterpreter.enable {
           serviceName = "jupyter";
           image = cfg.codeInterpreter.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString (inner cfg.codeInterpreter.port)}:8888" ];
+          ports = [ "127.0.0.1:${toString (inner "jupyter" cfg.codeInterpreter.port)}:8888" ];
           volumes = [ "${cfg.codeInterpreter.dataDir}:/home/jovyan/work" ];
           environment = {
             JUPYTER_ENABLE_LAB = "yes";
@@ -1049,8 +1069,8 @@ in
       description = "Pre-pull STT/TTS models into Speaches";
       # Through the socket when on demand: a Requires on the container would
       # keep it running for as long as this oneshot stays active
-      after = [ (if demand then "speaches-proxy.socket" else "speaches.service") ];
-      requires = [ (if demand then "speaches-proxy.socket" else "speaches.service") ];
+      after = [ (if onDemand ? speaches then "speaches-proxy.socket" else "speaches.service") ];
+      requires = [ (if onDemand ? speaches then "speaches-proxy.socket" else "speaches.service") ];
       wantedBy = [ "multi-user.target" ];
 
       path = [ pkgs.curl ];
