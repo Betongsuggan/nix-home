@@ -208,8 +208,8 @@ let
         next = {
           alias = "Musik: nästa låt";
           sentences = [
-            "[(spela|byt till|hoppa till|ta)] nästa [(låt|låten|spår|spåret|sång|sången)] [tack]"
-            "(hoppa över|skippa|byt) [(den här|denna)] [(låt|låten|sång|sången)] [tack]"
+            "[(spela|byt till|byta till|hoppa till|ta)] nästa [(låt|låten|spår|spåret|sång|sången)] [tack]"
+            "(hoppa över|skippa|byt|byta) [(den här|denna)] [(låt|låten|sång|sången)] [tack]"
             "[play] [the] next [(song|track)] [please]"
             "skip [(this|the)] [(song|track)] [please]"
           ];
@@ -218,7 +218,7 @@ let
         previous = {
           alias = "Musik: förra låten";
           sentences = [
-            "[(spela|byt till|gå till|ta)] (förra|föregående) [(låt|låten|spår|spåret|sång|sången)] [tack]"
+            "[(spela|byt till|byta till|gå till|ta)] (förra|föregående) [(låt|låten|spår|spåret|sång|sången)] [tack]"
             "[play] [the] previous [(song|track)] [please]"
           ];
           do.action = "media_player.media_previous_track";
@@ -234,7 +234,7 @@ let
         resume = {
           alias = "Musik: fortsätt";
           sentences = [
-            "fortsätt [(spela|spela musik|spela musiken|musiken)] [tack]"
+            "(fortsätt|fortsätta) [(spela|spela musik|spela musiken|musiken)] [tack]"
             "(resume|continue) [(the music|playing)] [please]"
           ];
           do.action = "media_player.media_play";
@@ -242,7 +242,7 @@ let
         stop = {
           alias = "Musik: stoppa";
           sentences = [
-            "(stoppa|stäng av) (musiken|låten) [tack]"
+            "(stoppa|stäng av|stänga av) (musiken|låten) [tack]"
             "(stop|turn off) the music [please]"
           ];
           do.action = "media_player.media_stop";
@@ -250,7 +250,7 @@ let
         louder = {
           alias = "Musik: höj volymen";
           sentences = [
-            "(höj [volymen]|högre [volym]|skruva upp [volymen]) [lite] [tack]"
+            "((höj|höja) [volymen]|högre [volym]|skruva upp [volymen]) [lite] [tack]"
             "(louder|volume up|turn it up|turn up the volume) [please]"
           ];
           do = volume "0.15";
@@ -258,7 +258,7 @@ let
         quieter = {
           alias = "Musik: sänk volymen";
           sentences = [
-            "(sänk [volymen]|lägre [volym]|skruva ner [volymen]) [lite] [tack]"
+            "((sänk|sänka) [volymen]|lägre [volym]|skruva ner [volymen]) [lite] [tack]"
             "(quieter|volume down|turn it down|turn down the volume) [please]"
           ];
           do = volume "-0.15";
@@ -1025,7 +1025,15 @@ in
       entry = ollamaEntry;
       settings = {
         inherit (cfg.agent) model think;
-        prompt = removeSuffix "\n" cfg.agent.instructions;
+        # The instructions are a template, rendered for each conversation.
+        # Who is speaking is said only for a request spoken at a node just
+        # now: the sensor keeps the last speaker, who did not type in a chat
+        prompt =
+          removeSuffix "\n" cfg.agent.instructions
+          + optionalString (cfg.speechRouter.enable && cfg.speechRouter.speakers.enable) (
+            "\n"
+            + ''{% if llm_context.device_id and states('sensor.speaker') not in ['unknown', 'unavailable'] and (now() - (state_attr('sensor.speaker', 'heard_at') | as_datetime(now() - timedelta(hours=1)))).total_seconds() < 30 %}The person speaking is {{ states('sensor.speaker') | capitalize }}, recognised by voice.{% endif %}''
+          );
       };
     };
 

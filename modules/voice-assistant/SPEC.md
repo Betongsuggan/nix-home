@@ -146,6 +146,7 @@ The always-on host can only run a small Whisper model (about 2 s per request, so
 With `speechRouter.speakers.enable`, the speech router also works out who is speaking. Every request's audio passes through it anyway; a small speaker-embedding model (sherpa-onnx, on this host's CPU, a few hundredths of a second) turns the request into a voiceprint and compares it with the ones people have enrolled. The closest person at or above `threshold` is the speaker, otherwise `unknown`.
 
 - **Home Assistant** is told before the request's text goes back, over a webhook only this host can call: `sensor.speaker` holds the name or `unknown`, with `score` and `heard_at` as attributes. Automations and the model's instructions can read it
+- **The model is told** who is speaking (a line at the end of its instructions: "The person speaking is Birger, recognised by voice"), for a request spoken at a node within the last half minute. Not for a typed chat, where the sensor would still hold the last speaker
 - **Enrolling** is the one manual step, since a voice cannot be declared: `sudo speakers enrol <name>` makes the next 8 requests spoken to the assistant that person's voiceprints (say ordinary sentences of a few seconds, from where you usually stand); `sudo speakers list`, `sudo speakers forget <name>`. The voiceprints are in `/var/lib/speech-router/voices` on this host only, and in `backupPaths`
 - `journalctl -u speech-router-sv` shows for every request who it took the speaker for and every person's score
 
