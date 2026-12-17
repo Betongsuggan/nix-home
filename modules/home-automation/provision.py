@@ -286,6 +286,10 @@ async def agents(session, declaration, dry):
         for attempt in range(13):
             async with session.http.post(flows, json=body, headers=headers) as response:
                 form = await response.json()
+            if form.get("reason") == "entry_not_loaded" and attempt < 6:
+                # Just after a start the entry may still be loading
+                await asyncio.sleep(5)
+                continue
             if form.get("type") != "form":
                 break
             apis = options_of(form, "llm_hass_api")
