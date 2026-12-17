@@ -459,6 +459,9 @@ in
         "sensor.*_plug_power"
         "sensor.*_plug_energy"
         "media_player.web_chrome_on_linux"
+        # The kitchen node as a speaker (Music Assistant's player of it), so
+        # "nästa låt", "pausa" and the volume reach what plays there
+        "media_player.home_assistant_voice_096cc1_media_player_2"
       ];
       # The plug this host is powered through, should it ever be added
       neverExposed = [
@@ -478,6 +481,10 @@ in
         "datorn"
         "computer"
         "laptop"
+      ];
+      aliases."media_player.home_assistant_voice_096cc1_media_player_2" = [
+        "köket"
+        "kitchen"
       ];
     };
   };
