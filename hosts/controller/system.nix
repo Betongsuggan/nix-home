@@ -523,6 +523,9 @@ in
       # This host's admin account, which has `deck` (user-betongsuggan.nix)
       user = config.my.fleet-actions.gateway.user;
     };
+    # Swedish is spoken by Klara on desktop when it is awake, by this
+    # host's Piper voice otherwise
+    ttsRouter.remotes.sv = "${inputs.self.lib.tailnet.fqdn "desktop"}:10210";
     speechRouter = {
       enable = true;
       remote = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8010/inference";

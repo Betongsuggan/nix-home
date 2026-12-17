@@ -58,6 +58,7 @@ my.ai-server = {
 | gpuStt.port          | port | 8010   | Its HTTP port; opened on `tailscale0` only |
 | gpuStt.model         | package | large-v3-turbo q5 (ggml) | The model file; about 0.6 GB on disk, 1 GB of VRAM |
 | gpuStt.languages     | attrs (`port`, `model`) | `{ }` | Languages with a model of their own: one more `whisper-server` each (`whisper-gpu-<language>`), e.g. Swedish with KB-Whisper large |
+| swedishVoice.enable / voice / port / threads / speed | bool, enum, port, int, float | false / `Klara` / 10210 / 0 (all) / 1.0 | A Swedish voice as a Wyoming text-to-speech service (`kokoro-sv.service`): Kokoro-82M fine-tuned for Swedish with a neural pronunciation model (kokoro-sv, Apache-2.0), `Klara` or `Viktor` (synthetic voices). Runs on the CPU, about four times faster than real time here, 2-3 GB of RAM; speaks sentence by sentence, says times of day and units as words. Model, voice and pronunciation files are fetched by Nix (pinned revisions), nothing is downloaded at run time. Opened on `tailscale0` only; used by the voice assistant's text-to-speech router |
 | search.enable       | bool | false  | Enable the SearXNG container |
 | search.port         | port | 8082   | SearXNG HTTP port (loopback-only) |
 | search.image        | string | `searxng/searxng:latest` | Container image |

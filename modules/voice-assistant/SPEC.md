@@ -36,6 +36,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
 | speechRouter.remotes | attrs of string | `{ }` | Per language, another inference URL than `remote`: a `whisper-server` with that language's own model (`my.ai-server.gpuStt.languages`) |
+| ttsRouter.remotes | attrs of string | `{ }` | Per language, a remote Wyoming text-to-speech service (`host:port`) preferred over this host's Piper when it answers (`my.ai-server.swedishVoice`); see Voices |
 | speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
 | speechRouter.speakers.enable | bool | false | Work out who is speaking from enrolled voiceprints; `sensor.speaker` in Home Assistant |
 | speechRouter.speakers.model / threshold | package / float | 3D-Speaker CAM++ / 0.6 | The speaker-embedding model, and the similarity from which a voice counts as a person's |
@@ -170,6 +171,15 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 - A public client: PKCE instead of a client secret, so nothing goes into the vault
 - Tokens are ES256 (Kanidm's default), set explicitly because the integration assumes RS256
 - It is a community integration: after a Home Assistant upgrade the SSO button may be broken until the integration follows. The local owner login keeps working; `sso.enable = false` removes the integration
+
+## Voices
+
+Each language has a Piper voice on this host, which always answers. Piper's Swedish voices (Lisa, Alma, NST) share one weakness: the words are turned into sounds by espeak's rules, and some come out wrong. With `ttsRouter.remotes.<language>` a router (`tts-router-<language>`) takes the language's port, Piper moves ten ports up, and each request goes to the remote service when it answers within 0.4 s, to Piper otherwise (a remote that did not answer is not asked again for 20 s). For Swedish the remote is Klara on the AI host (`my.ai-server.swedishVoice`).
+
+- Home Assistant sees one service and one voice name (the Piper voice): what a service is and which voices it has is always answered by Piper, so nothing in Home Assistant changes when the remote comes and goes. The remote speaks with its own voice whatever name is asked for
+- So the voice differs with the AI host awake or asleep. Timers, "god morgon" and the music sentences are spoken either way
+- Home Assistant keeps spoken answers for a while: a sentence first said by one voice can come back in that voice shortly after the other took over
+- `journalctl -u tts-router-sv` says for each request which one spoke and how long the first audio took
 
 ## Notes
 

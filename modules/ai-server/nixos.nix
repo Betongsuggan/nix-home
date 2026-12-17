@@ -34,6 +34,71 @@ let
       RestartSec = 5;
     };
   };
+
+  # The Swedish voice (kokoro-sv): Kokoro-82M fine-tuned for Swedish, with a
+  # neural pronunciation model. Everything it reads is fetched here, by
+  # hash; the package itself would download from Hugging Face at first use
+  kokoroSv =
+    let
+      voices = "https://huggingface.co/Joakim/kokoro-sv-voices/resolve/97200c43d189c2aabafc1432b97cb28db18033bf";
+      g2p = "https://huggingface.co/Joakim/kokoro-sv-g2p/resolve/a5aac876ccb2bf7480a129774c7e89cf3bbeac01/g2p";
+      file =
+        url: hash:
+        pkgs.fetchurl {
+          inherit url hash;
+        };
+      # A voice with a model of its own: the model and its voice pack
+      own = {
+        Klara = {
+          model = file "${voices}/models/Klara.pth" "sha256-N2NaxF3aqG/5dOaqhzVwDZ/ZW28Muw7lNCIWdfmWb8U=";
+          voicepack = file "${voices}/voices/Klara.pt" "sha256-6LcZXxeBY6/KXU2HqAIRPypsPf2AfSe0qmUd90nhaVE=";
+        };
+        Viktor = {
+          model = file "${voices}/models/Viktor.pth" "sha256-S2HZ0u9nTTsgzjcFTirKpNCyNKiY0LI2uU1ab3T5fnI=";
+          voicepack = file "${voices}/voices/Viktor.pt" "sha256-C3l0bZEvNDiWhFzhRqTxqNpqzr3b5YAfukp9blFiLUM=";
+        };
+      };
+      wheel = pkgs.fetchurl {
+        url = "https://files.pythonhosted.org/packages/0b/af/6c39ef593a133e37f046479d5d066353e8a8ae36a1be0830d1463be1f0a7/kokoro_sv-0.1.3-py3-none-any.whl";
+        hash = "sha256-e2XwdzQuCvAzsuB8jWDWuv1NOpyiaFuRCUfHUR61Gj0=";
+      };
+    in
+    {
+      inherit own;
+      config = file "${voices}/config.json" "sha256-WrsB4kA7ByvwPQT94WBEPiCdeg2tSaQjvhUZa5tDwX8=";
+      # The pronunciation code out of the package (Apache-2.0), with the
+      # model and the lexicon it otherwise downloads next to it
+      g2p =
+        pkgs.runCommand "kokoro-sv-g2p-0.1.3"
+          {
+            nativeBuildInputs = [ pkgs.unzip ];
+            model = file "${g2p}/g2p_model.pt" "sha256-pnaXXEuKYYgVsQ22VX0Tu6tpK1uyRsiZ0cvlkuVzdzE=";
+            lexicon = file "${g2p}/lexicon.tsv" "sha256-Zes6rpxzf20EwipEsquDbR7AH2grHN7ge7IgmFI1UpY=";
+          }
+          ''
+            unzip -q ${wheel} 'kokoro_sv/_vendor/*' -d wheel
+            cp -r wheel/kokoro_sv/_vendor $out
+            chmod -R u+w $out
+            ln -s $model $out/g2p/g2p_model.pt
+            ln -s $lexicon $out/g2p/lexicon.tsv
+          '';
+      server = pkgs.writers.writePython3Bin "kokoro-sv-server" {
+        libraries = with pkgs.python3Packages; [
+          kokoro
+          num2words
+          numpy
+          scipy
+          sentence-stream
+          torch
+          wyoming
+        ];
+        flakeIgnore = [
+          "E203"
+          "E501"
+          "W503"
+        ];
+      } (builtins.readFile ./kokoro-sv-server.py);
+    };
 in
 {
   # The languages' own instances have names that follow from configuration,
@@ -255,6 +320,37 @@ in
           one: a fine-tune that hears the language better than the
           multilingual model does.
         '';
+      };
+    };
+
+    swedishVoice = {
+      enable = mkEnableOption ''
+        a Swedish voice (kokoro-sv: Kokoro-82M fine-tuned for Swedish, with a
+        neural pronunciation model) as a Wyoming text-to-speech service, for
+        the voice assistant's text-to-speech router'';
+
+      voice = mkOption {
+        type = types.enum (attrNames kokoroSv.own);
+        default = "Klara";
+        description = "The voice. Klara and Viktor are synthetic voices (no real person's), each with a model of its own.";
+      };
+
+      port = mkOption {
+        type = types.port;
+        default = 10210;
+        description = "Port of the service (Wyoming over TCP); opened on the tailnet only.";
+      };
+
+      threads = mkOption {
+        type = types.ints.unsigned;
+        default = 0;
+        description = "CPU threads the model may use; 0 for all cores. It runs on the CPU: about four times faster than real time on this class of machine.";
+      };
+
+      speed = mkOption {
+        type = types.float;
+        default = 1.0;
+        description = "Speaking rate.";
       };
     };
 
@@ -589,6 +685,7 @@ in
     ]
     ++ lib.optional cfg.comfyui.enable cfg.comfyui.port
     ++ lib.optional cfg.voice.enable cfg.voice.port
+    ++ lib.optional cfg.swedishVoice.enable cfg.swedishVoice.port
     ++ lib.optionals cfg.gpuStt.enable (
       [ cfg.gpuStt.port ] ++ lib.mapAttrsToList (_: l: l.port) cfg.gpuStt.languages
     );
@@ -813,6 +910,42 @@ in
         after = [ "ai-server-secrets.service" ];
         requires = [ "ai-server-secrets.service" ];
         serviceConfig.EnvironmentFile = "/var/lib/ai-server/secrets/env";
+      };
+    };
+
+    systemd.services.kokoro-sv = mkIf cfg.swedishVoice.enable {
+      description = "Swedish voice (kokoro-sv, ${cfg.swedishVoice.voice})";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network.target" ];
+      serviceConfig = {
+        ExecStart = escapeShellArgs [
+          (getExe kokoroSv.server)
+          "--uri"
+          "tcp://0.0.0.0:${toString cfg.swedishVoice.port}"
+          "--name"
+          cfg.swedishVoice.voice
+          "--model"
+          kokoroSv.own.${cfg.swedishVoice.voice}.model
+          "--voicepack"
+          kokoroSv.own.${cfg.swedishVoice.voice}.voicepack
+          "--config"
+          kokoroSv.config
+          "--g2p"
+          kokoroSv.g2p
+          "--threads"
+          (toString cfg.swedishVoice.threads)
+          "--speed"
+          (toString cfg.swedishVoice.speed)
+        ];
+        DynamicUser = true;
+        # Libraries it imports look for a home and a cache
+        Environment = [
+          "HOME=/var/cache/kokoro-sv"
+          "HF_HUB_OFFLINE=1"
+        ];
+        CacheDirectory = "kokoro-sv";
+        Restart = "on-failure";
+        RestartSec = 5;
       };
     };
 

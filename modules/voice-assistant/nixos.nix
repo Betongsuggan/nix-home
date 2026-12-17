@@ -86,6 +86,13 @@ let
   # With the router in front, the local service moves aside and the router
   # takes the language's port: Home Assistant keeps talking to the same one
   localSttPort = l: if cfg.speechRouter.enable then l.sttPort + 10 else l.sttPort;
+  # The same for the voice: with a remote voice for a language, the router
+  # takes the language's port and Piper moves aside
+  localTtsPort = language: l: if cfg.ttsRouter.remotes ? ${language} then l.ttsPort + 10 else l.ttsPort;
+
+  ttsRouter = pkgs.writers.writePython3Bin "tts-router" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./tts-router.py);
 
   # This host's place on the home LAN (registry), where the room nodes are
   lan = selfLib.hosts.${config.my.common.host}.lan or null;
@@ -665,6 +672,22 @@ in
       '';
     };
 
+    ttsRouter.remotes = mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      example = {
+        sv = "desktop.example.net:10210";
+      };
+      description = ''
+        Per language, a remote text-to-speech service (Wyoming, `host:port`)
+        that is preferred over this host's Piper whenever it answers: a
+        better voice on a machine that may be asleep
+        (`my.ai-server.swedishVoice`). Home Assistant keeps talking to the
+        language's `ttsPort` and knows only the Piper voice by name; the
+        remote speaks with its own.
+      '';
+    };
+
     speechRouter = {
       enable = mkEnableOption ''
         sending speech-to-text to a remote whisper.cpp server whenever it
@@ -1217,6 +1240,28 @@ in
     }) cfg.languages;
 
     systemd.services = mkMerge [
+      (mapAttrs' (
+        language: remote:
+        nameValuePair "tts-router-${language}" {
+          description = "Text-to-speech router (${language})";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "wyoming-piper-${language}.service" ];
+          serviceConfig = {
+            ExecStart = escapeShellArgs [
+              (getExe ttsRouter)
+              "--listen"
+              "127.0.0.1:${toString cfg.languages.${language}.ttsPort}"
+              "--local"
+              "127.0.0.1:${toString (localTtsPort language cfg.languages.${language})}"
+              "--remote"
+              remote
+            ];
+            DynamicUser = true;
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+        }
+      ) cfg.ttsRouter.remotes)
       # After every start of Music Assistant, and when the declaration changes
       (mkIf (cfg.music.enable && cfg.music.provision.enable) {
         ma-provision = {
@@ -1362,10 +1407,10 @@ in
       };
     };
 
-    services.wyoming.piper.servers = mapAttrs (_: l: {
+    services.wyoming.piper.servers = mapAttrs (language: l: {
       enable = true;
       inherit (l) voice;
-      uri = "tcp://127.0.0.1:${toString l.ttsPort}";
+      uri = "tcp://127.0.0.1:${toString (localTtsPort language l)}";
       extraArgs = optionals (l.voiceFiles != null) [
         "--data-dir"
         "${l.voiceFiles}"
