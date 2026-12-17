@@ -243,6 +243,7 @@ let
           alias = "Musik: stoppa";
           sentences = [
             "(stoppa|stäng av|stänga av) (musiken|låten) [tack]"
+            "(sluta|sluta att) spela [(musik|musiken|låten)] [tack]"
             "(stop|turn off) the music [please]"
           ];
           do.action = "media_player.media_stop";
