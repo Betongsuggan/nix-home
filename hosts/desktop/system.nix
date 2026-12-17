@@ -41,13 +41,6 @@
       "amdgpu.dcfeaturemask=0x8" # FreeSync on all displays
       "amdgpu.sg_display=0" # Disable scatter-gather for RDNA4 stability
       "usbcore.usbfs_memory_mb=256" # Increase USB memory buffer for KVM USB ethernet
-      # Resizable BAR: this board's firmware gives the OS no PCI memory window
-      # above 4 GB even with Above 4G Decoding and Re-Size BAR enabled (root
-      # bus ends at 0xfec2ffff), so the card's BAR stays 256 MB and what the
-      # CPU must reach of its memory lands in system RAM. With this the
-      # kernel adds the window itself (its AMD root-bridge quirk) and amdgpu
-      # resizes the BAR to the whole VRAM
-      "pci=big_root_window"
       # Headless-streaming bootstrap: force the otherwise-unused DP-1
       # connector to enumerate as connected, AND supply a built-in 1920x1080
       # synthetic EDID for it. amdgpu must see *some* output to finish init
