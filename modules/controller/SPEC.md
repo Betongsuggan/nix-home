@@ -32,6 +32,7 @@ my.controller = {
 | steamOverlay.padName | string | "Sunshine X-Box One (virtual) pad" | Device name (in `/proc/bus/input/devices`) to watch |
 | keepAwake.enable | bool | true | Hold a logind idle inhibitor while a gamepad is in use |
 | keepAwake.holdSeconds | positive int | 1800 | How long the inhibitor outlives the last gamepad input |
+| keepAwake.onUse | null or string | null (Hyprland: outputs on) | Command run when a gamepad comes into use after a pause. The Hyprland backend sets it to `hyprctl dispatch dpms on`: screens powered off for idleness wake for a key or the mouse, but the compositor never sees a gamepad |
 
 ## Notes
 

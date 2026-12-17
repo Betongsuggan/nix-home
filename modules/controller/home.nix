@@ -133,6 +133,18 @@ with lib;
           the same 30 minutes as the gaming-station profile's IdleActionSec.
         '';
       };
+
+      onUse = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = ''
+          Command run when a gamepad comes into use after a pause (the
+          moment the inhibitor is taken). The compositor's backend sets it
+          to turning the outputs back on: screens that were powered off for
+          idleness wake for a key or the mouse, but the compositor never
+          sees a gamepad.
+        '';
+      };
     };
   };
 
@@ -492,6 +504,7 @@ with lib;
           import time
 
           HOLD_SECONDS = ${toString config.my.controller.keepAwake.holdSeconds}
+          ON_USE = ${builtins.toJSON config.my.controller.keepAwake.onUse}
           INHIBIT = [
               "${pkgs.systemd}/bin/systemd-inhibit", "--what=idle", "--mode=block",
               "--who=gamepad-keep-awake", "--why=A gamepad is in use",
@@ -552,6 +565,8 @@ with lib;
               active = last_input is not None and time.monotonic() - last_input < HOLD_SECONDS
               if active and inhibitor is None:
                   inhibitor = subprocess.Popen(INHIBIT)
+                  if ON_USE:
+                      subprocess.run(ON_USE, shell=True)
               elif not active and inhibitor is not None:
                   inhibitor.terminate()
                   inhibitor.wait()

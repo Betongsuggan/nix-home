@@ -16,6 +16,32 @@ in
     workstation.enable = mkEnableOption "a machine someone sits at: desktop session, audio, bluetooth, printing";
     laptop.enable = mkEnableOption "a portable workstation: touchpad, backlight, battery and power management";
     gaming-station.enable = mkEnableOption "a couch gaming machine with an autologin `gamer` session";
+
+    gaming-station.awakeHours = mkOption {
+      type = types.nullOr (
+        types.submodule {
+          options = {
+            from = mkOption {
+              type = types.strMatching "[0-2][0-9]:[0-5][0-9]";
+              example = "06:30";
+              description = "When the host wakes itself (from suspend, by its clock) and stops suspending for idleness.";
+            };
+            until = mkOption {
+              type = types.strMatching "[0-2][0-9]:[0-5][0-9]";
+              example = "23:00";
+              description = "When the idle suspend applies again. Later than `from`, the same day.";
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Hours of the day the host stays awake for what others ask of it (the
+        home's AI services): it wakes at `from` and does not suspend until
+        `until`, after which the idle suspend is as always. null: it
+        suspends whenever it has been idle.
+      '';
+    };
   };
 
   config = mkMerge [
@@ -151,6 +177,59 @@ in
           IdleActionSec = mkDefault "30min";
         };
 
+        # Awake by day (awakeHours): a sleep inhibitor held from `from` to
+        # `until`, which logind's idle suspend respects. Not an idle
+        # inhibitor: the idle daemons honour those too, and the screens
+        # should still go dark. Started by a timer that wakes the host, at
+        # boot and after every resume, and it decides by the clock, so a
+        # host started at any hour does the right thing. A suspend asked for
+        # by a user during these hours is refused as well (root's is not)
+        systemd.services.awake-hours = mkIf (cfg.gaming-station.awakeHours != null) {
+          description = "Stay awake from ${cfg.gaming-station.awakeHours.from} to ${cfg.gaming-station.awakeHours.until}";
+          wantedBy = [
+            "multi-user.target"
+            "suspend.target"
+            "hibernate.target"
+            "suspend-then-hibernate.target"
+          ];
+          after = [
+            "suspend.target"
+            "hibernate.target"
+            "suspend-then-hibernate.target"
+          ];
+          path = [
+            pkgs.coreutils
+            pkgs.systemd
+          ];
+          script = ''
+            now=$(date +%s)
+            from=$(date -d "today ${cfg.gaming-station.awakeHours.from}" +%s)
+            until=$(date -d "today ${cfg.gaming-station.awakeHours.until}" +%s)
+            if [ "$now" -ge "$from" ] && [ "$now" -lt "$until" ]; then
+              exec systemd-inhibit --what=sleep --mode=block --who=awake-hours \
+                --why="Awake by day for the services others use" sleep $((until - now))
+            fi
+          '';
+          serviceConfig.Restart = "no";
+        };
+        systemd.timers.awake-hours = mkIf (cfg.gaming-station.awakeHours != null) {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = "*-*-* ${cfg.gaming-station.awakeHours.from}:00";
+            # From suspend too, by the hardware clock's alarm
+            WakeSystem = true;
+            AccuracySec = "1s";
+          };
+        };
+        assertions = [
+          {
+            assertion =
+              cfg.gaming-station.awakeHours == null
+              || cfg.gaming-station.awakeHours.from < cfg.gaming-station.awakeHours.until;
+            message = "my.profiles.gaming-station.awakeHours: `from` must be earlier than `until`, the same day";
+          }
+        ];
+
         # Admins can drive the virtual input devices (remappers, streaming)
         users.users =
           genAttrs config.my.common.admins (_: {
@@ -261,10 +340,12 @@ in
               # does not see gamepad input, so its own would cut a
               # controller-only game or stream short
               my.window-manager.idle.suspendAfter = mkDefault null;
-              # Nor does it power the gamer's screens off: a gamepad could not
-              # bring them back (only a key or the mouse can). They stay on
-              # until the host suspends.
-              my.window-manager.idle.screenOffAfter = mkIf (config.home.username == "gamer") (mkDefault null);
+              # The gamer's screens are powered off after ten idle minutes
+              # (about 13 W of the graphics card's draw on desktop). A
+              # gamepad in use holds an idle inhibitor, so they stay on
+              # through a controller-only game, and picking one up turns
+              # them back on (my.controller.keepAwake.onUse)
+              my.window-manager.idle.screenOffAfter = mkIf (config.home.username == "gamer") (mkDefault 600);
             }
           )
         ];

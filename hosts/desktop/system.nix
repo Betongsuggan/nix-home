@@ -313,6 +313,16 @@
   # logind does not track the AI services (Ollama, ComfyUI, Speaches): a long
   # generation can be cut by the suspend, and controller's wake-proxy makes
   # recovery a client retry away.
+  #
+  # By day this host stays awake: it hears and speaks for the home's voice
+  # assistant and runs its language model, and controller alone is several
+  # times slower at the first two and cannot do the third. It wakes itself
+  # at 06:30 and the idle suspend applies again from 23:00 (about 73 W idle
+  # with the screens dark, 2026-12-17)
+  my.profiles.gaming-station.awakeHours = {
+    from = "06:30";
+    until = "23:00";
+  };
 
   my.docker.enable = true;
   # Steam Remote Play ports (TCP 27036-27037, UDP 27031-27036)

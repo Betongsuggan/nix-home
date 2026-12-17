@@ -255,6 +255,15 @@ in
   };
 
   config = mkIf config.my.window-manager.hyprland.enable {
+    # A gamepad picked up turns the outputs back on (see `misc` below for
+    # keys and the mouse). The watcher is a user service outside the
+    # session, so it finds the running Hyprland itself
+    my.controller.keepAwake.onUse = mkDefault "${pkgs.writeShellScript "outputs-on" ''
+      instance=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -n 1)
+      [ -n "$instance" ] || exit 0
+      HYPRLAND_INSTANCE_SIGNATURE=$instance exec ${pkgs.hyprland}/bin/hyprctl dispatch dpms on
+    ''}";
+
     # On battery, skip the blur and shadow passes (extra GPU work on every
     # redraw); back on when plugged in
     my.battery-monitor.onBattery = [
