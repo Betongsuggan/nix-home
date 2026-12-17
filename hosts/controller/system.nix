@@ -526,6 +526,8 @@ in
     speechRouter = {
       enable = true;
       remote = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8010/inference";
+      # Swedish has its own model there (KB-Whisper large)
+      remotes.sv = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8011/inference";
       wake = [ "/run/current-system/sw/bin/wake-desktop" ];
       # Who is speaking, from enrolled voiceprints (`sudo speakers enrol <name>`)
       speakers.enable = true;

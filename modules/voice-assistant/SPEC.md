@@ -35,6 +35,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | nodes | attrs | `lib.voiceNodes` | Room nodes by name: `address`, `mac`, optional `language` and `wakeWord`. Everything else about a node follows from this (see Adding a room node) |
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
+| speechRouter.remotes | attrs of string | `{ }` | Per language, another inference URL than `remote`: a `whisper-server` with that language's own model (`my.ai-server.gpuStt.languages`) |
 | speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
 | speechRouter.speakers.enable | bool | false | Work out who is speaking from enrolled voiceprints; `sensor.speaker` in Home Assistant |
 | speechRouter.speakers.model / threshold | package / float | 3D-Speaker CAM++ / 0.6 | The speaker-embedding model, and the similarity from which a voice counts as a person's |

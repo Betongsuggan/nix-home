@@ -677,6 +677,15 @@ in
         description = "Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt`).";
       };
 
+      remotes = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = {
+          sv = "http://desktop.example.net:8011/inference";
+        };
+        description = "Per language, another inference URL than `remote`: a `whisper-server` with a model of that language's own (`my.ai-server.gpuStt.languages`).";
+      };
+
       wake = mkOption {
         type = types.listOf types.str;
         default = [ ];
@@ -1266,7 +1275,7 @@ in
                   "--local"
                   "tcp://127.0.0.1:${toString (localSttPort l)}"
                   "--remote"
-                  cfg.speechRouter.remote
+                  (cfg.speechRouter.remotes.${language} or cfg.speechRouter.remote)
                   "--language"
                   language
                 ]

@@ -57,6 +57,7 @@ my.ai-server = {
 | gpuStt.enable        | bool | false  | `whisper-server` (whisper.cpp, Vulkan) on the graphics card: `POST /inference`, language per request |
 | gpuStt.port          | port | 8010   | Its HTTP port; opened on `tailscale0` only |
 | gpuStt.model         | package | large-v3-turbo q5 (ggml) | The model file; about 0.6 GB on disk, 1 GB of VRAM |
+| gpuStt.languages     | attrs (`port`, `model`) | `{ }` | Languages with a model of their own: one more `whisper-server` each (`whisper-gpu-<language>`), e.g. Swedish with KB-Whisper large |
 | search.enable       | bool | false  | Enable the SearXNG container |
 | search.port         | port | 8082   | SearXNG HTTP port (loopback-only) |
 | search.image        | string | `searxng/searxng:latest` | Container image |

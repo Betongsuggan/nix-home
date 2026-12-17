@@ -10,8 +10,44 @@ with lib;
 
 let
   cfg = config.my.ai-server;
+
+  # whisper.cpp's own HTTP server on the Vulkan backend (CTranslate2, which
+  # Speaches and faster-whisper use, has no AMD GPU path). The general
+  # instance takes the language with each request; a language's own
+  # instance has it fixed
+  whisperServer = language: model: port: {
+    description = "Speech-to-text on the graphics card (whisper.cpp${
+      optionalString (language != null) ", ${language}"
+    })";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.whisper-cpp-vulkan}/bin/whisper-server --model ${model} --host 0.0.0.0 --port ${toString port} --language ${
+        if language == null then "auto" else language
+      }";
+      DynamicUser = true;
+      SupplementaryGroups = [
+        "render"
+        "video"
+      ];
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
 in
 {
+  # The languages' own instances have names that follow from configuration,
+  # which the unit definitions below (attribute paths) cannot hold
+  imports = [
+    {
+      systemd.services = mkIf (cfg.enable && cfg.gpuStt.enable) (
+        mapAttrs' (
+          language: l: nameValuePair "whisper-gpu-${language}" (whisperServer language l.model l.port)
+        ) cfg.gpuStt.languages
+      );
+    }
+  ];
+
   options.my.ai-server = {
     enable = mkEnableOption "Local AI inference server (Ollama on AMD ROCm)";
 
@@ -195,6 +231,30 @@ in
         };
         defaultText = literalExpression "ggml-large-v3-turbo-q5_0.bin from the whisper.cpp model repository";
         description = "The model in whisper.cpp's ggml format. About 0.6 GB on disk and 1 GB of VRAM.";
+      };
+
+      languages = mkOption {
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              port = mkOption {
+                type = types.port;
+                description = "HTTP port of this language's `whisper-server`; opened on the tailnet only.";
+              };
+              model = mkOption {
+                type = types.package;
+                description = "The language's own model in ggml format.";
+              };
+            };
+          }
+        );
+        default = { };
+        description = ''
+          Languages with a model of their own, each a further
+          `whisper-server` (`whisper-gpu-<language>`) next to the general
+          one: a fine-tune that hears the language better than the
+          multilingual model does.
+        '';
       };
     };
 
@@ -529,7 +589,9 @@ in
     ]
     ++ lib.optional cfg.comfyui.enable cfg.comfyui.port
     ++ lib.optional cfg.voice.enable cfg.voice.port
-    ++ lib.optional cfg.gpuStt.enable cfg.gpuStt.port;
+    ++ lib.optionals cfg.gpuStt.enable (
+      [ cfg.gpuStt.port ] ++ lib.mapAttrsToList (_: l: l.port) cfg.gpuStt.languages
+    );
     # NOTE: search/documents/codeInterpreter ports are deliberately not
     # exposed on tailscale0 — they're loopback-only, called server-to-server
     # by Open WebUI.
@@ -754,24 +816,9 @@ in
       };
     };
 
-    # whisper.cpp's own HTTP server on the Vulkan backend (CTranslate2, which
-    # Speaches and faster-whisper use, has no AMD GPU path). The language
-    # comes with each request
-    systemd.services.whisper-gpu = mkIf cfg.gpuStt.enable {
-      description = "Speech-to-text on the graphics card (whisper.cpp)";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
-      serviceConfig = {
-        ExecStart = "${pkgs.whisper-cpp-vulkan}/bin/whisper-server --model ${cfg.gpuStt.model} --host 0.0.0.0 --port ${toString cfg.gpuStt.port} --language auto";
-        DynamicUser = true;
-        SupplementaryGroups = [
-          "render"
-          "video"
-        ];
-        Restart = "on-failure";
-        RestartSec = 5;
-      };
-    };
+    systemd.services.whisper-gpu = mkIf cfg.gpuStt.enable (
+      whisperServer null cfg.gpuStt.model cfg.gpuStt.port
+    );
 
     systemd.services.speaches-pull-models = mkIf cfg.voice.enable {
       description = "Pre-pull STT/TTS models into Speaches";

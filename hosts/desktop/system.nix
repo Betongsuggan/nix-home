@@ -287,6 +287,18 @@
     # The voice assistant's good ears: used by controller's speech router
     # whenever this host is awake
     gpuStt.enable = true;
+    # Swedish with the National Library's fine-tune (KB-Whisper large): on
+    # the same sentences it wrote "väderprognosen" and "Ingmarsö" where
+    # large-v3-turbo wrote "väderpromossan" and "Inmarsö"; 0.3 s for eight
+    # seconds of speech against 0.13 s, and 1.6 GB of VRAM (2026-12-17)
+    gpuStt.languages.sv = {
+      port = 8011;
+      model = pkgs.fetchurl {
+        name = "ggml-kb-whisper-large-q5_0.bin";
+        url = "https://huggingface.co/KBLab/kb-whisper-large/resolve/main/ggml-model-q5_0.bin";
+        hash = "sha256-bShjgS10EDIrt9hkelxyYHYTAPqUZxTJ7WbSK7MLyxk=";
+      };
+    };
     search.enable = true;
     documents.enable = true;
     codeInterpreter.enable = true;
