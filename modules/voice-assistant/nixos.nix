@@ -403,7 +403,7 @@ in
           # Swedish fine-tune by the National Library of Sweden: gets a
           # sentence right where stock `base` does not
           sttModel = "KBLab/kb-whisper-base";
-          voice = "sv_SE-lisa-medium";
+          voice = "sv_SE-alma-medium";
           assistant = "Svenska";
           ttsLanguage = "sv_SE";
           sttPort = 10300;
