@@ -93,8 +93,9 @@ in
             {%- endif %}
             {%- endif %}
             {%- if has_value('${price}_current_price') %}
-            {{ ' Electricity costs ' if english else ' Elen kostar ' }}{{ (states('${price}_current_price') |{{ (states('${price}_lowest_price') | float | round(2) | string) if english else (states('${price}_lowest_price') | float | round(2) | string | replace('.', ',')) }}| round(2) | string) if english else (states('${price}_current_price') | float | round(2) | string | replace('.', ',')) }}| float | round(2) }}{{ ' kronor per kilowatt hour now' if english else ' kronor per kilowattimme nu' }}
-            {%- if has_value('${price}_lowest_price') %}{{ ', and ' if english else ', och som lägst ' }}{{ states('${price}_lowest_price') | float | round(2) }}{{ ' at the lowest today' if english else ' idag' }}{% endif %}.
+            {%- set comma = '.' if english else ',' %}
+            {{ ' Electricity costs ' if english else ' Elen kostar ' }}{{ '%.2f' | format(states('${price}_current_price') | float) | replace('.', comma) }}{{ ' kronor per kilowatt hour now' if english else ' kronor per kilowattimme nu' }}
+            {%- if has_value('${price}_lowest_price') %}{{ ', and ' if english else ', och som lägst ' }}{{ '%.2f' | format(states('${price}_lowest_price') | float) | replace('.', comma) }}{{ ' at the lowest today' if english else ' idag' }}{% endif %}.
             {%- endif %}
           '';
         }
