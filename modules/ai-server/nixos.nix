@@ -926,6 +926,12 @@ in
             "--memory=12g"
             "--memory-swap=12g"
             "--network=host"
+            # ComfyUI's python is PID 1 in the container and ignores
+            # docker's SIGTERM (no handler); the stop ended in a SIGKILL
+            # after 10 s and the unit in "failed" (exit 137) at every idle
+            # stop. SIGINT is a KeyboardInterrupt to python, which ComfyUI
+            # takes as "stop the server" and exits cleanly
+            "--stop-signal=SIGINT"
           ];
           # --lowvram: keep the UNet split across CPU+GPU and minimise the
           # CPU-side mirror of model weights. Slightly slower per generation,
