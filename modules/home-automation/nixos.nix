@@ -249,6 +249,31 @@ in
       description = "Shelly plugs in Home Assistant (switch and power), by name → address. The plug of the host Home Assistant runs on is left out: something that can switch it can cut its own power.";
     };
 
+    printer = {
+      address = mkOption {
+        type = types.nullOr types.str;
+        default =
+          let
+            printers = filterAttrs (_: device: (device.type or null) == "printer") inputs.self.lib.devices;
+          in
+          if printers == { } then null else (head (attrValues printers)).address;
+        defaultText = literalExpression "the registry's printer";
+        description = "Address of the 3D printer (PrusaLink).";
+      };
+
+      username = mkOption {
+        type = types.str;
+        default = "maker";
+        description = "PrusaLink's user (its default).";
+      };
+
+      passwordFile = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "File with PrusaLink's password (the one its web page asks for). With it the printer is declared in Home Assistant: state, progress, temperatures.";
+      };
+    };
+
     integrations = mkOption {
       type = types.listOf types.str;
       default = [
@@ -347,7 +372,25 @@ in
         ];
         # A plug may be unplugged
         optional = true;
-      }) cfg.plugs;
+      }) cfg.plugs
+      ++ optional (cfg.printer.address != null && cfg.printer.passwordFile != null) rec {
+        domain = "prusalink";
+        # Home Assistant stores the address with its scheme
+        match.host = "http://${cfg.printer.address}";
+        steps = [
+          {
+            inherit (match) host;
+            inherit (cfg.printer) username;
+            password.secret = "prusalink-password";
+          }
+        ];
+        # The printer is off more often than on
+        optional = true;
+      };
+
+    my.home-automation.provision.secrets = mkIf (cfg.printer.passwordFile != null) {
+      prusalink-password = cfg.printer.passwordFile;
+    };
 
     services.home-assistant.config.homeassistant = mkIf (cfg.location != null) {
       inherit (cfg.location) latitude longitude;

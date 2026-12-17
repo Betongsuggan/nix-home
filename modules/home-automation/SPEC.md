@@ -24,6 +24,7 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | location | null or `{ latitude; longitude; }` | null | The home, to a town's precision: Home Assistant's location and the SMHI forecast |
 | priceArea | null or string | null | Nord Pool price area |
 | plugs | attrs name → address | the registry's plugs without this host's | Shelly plugs in Home Assistant |
+| printer.address / username / passwordFile | strings | the registry's printer / `maker` / null | The 3D printer over PrusaLink; declared when the password file is set |
 | provision.enable | bool | false | Apply the declaration below after every start |
 | provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
 | provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
@@ -85,13 +86,13 @@ Declared, set up by `ha-provision` when missing:
 | Weather (SMHI) | `location` | Also Home Assistant's own location (sun times). A town's coordinates are enough |
 | Electricity price (Nord Pool) | `priceArea` | `SE3` for Stockholm |
 | Shelly plugs | `plugs` | From the registry (`lib.plugs`), without the plug of this host. Their switches are not exposed to the assistant unless `provision.exposed` names them |
+| Printer (PrusaLink) | `printer.passwordFile` | Address from the registry (`lib.devices`, type `printer`), user `maker`, the password its web page asks for, from the vault. Optional: the printer is often off |
 | Calendar (Nextcloud) | `provision.entries` in the host file | App password from the vault |
 
 Not declared yet:
 
 | Device | Why |
 | --- | --- |
-| Printer (PrusaLink) | Needs its PrusaLink password in the vault first (`lib.devices.prusa-core-one`, user `maker`); then one more `provision.entries` item, `optional` since the printer is often off |
 | TV (LG webOS) | Its pairing is confirmed on the TV's screen: a manual step by nature |
 | Robot vacuum | Needs the device token extracted from its app first |
 | Phones | The Home Assistant app signs in on the phone (`https://assistant.<domain>`, tailnet on) |

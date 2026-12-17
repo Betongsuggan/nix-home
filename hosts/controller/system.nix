@@ -81,6 +81,7 @@ in
   sops.secrets = {
     # The Nextcloud app password of Home Assistant's calendar connection
     "home-assistant-caldav-password".key = "services/home-assistant/caldav-password";
+    "home-assistant-prusalink-password".key = "services/home-assistant/prusalink-password";
     "vaultwarden-env" = {
       key = "services/vaultwarden-env";
       owner = "vaultwarden";
@@ -398,6 +399,8 @@ in
       longitude = 18.07;
     };
     priceArea = "SE3";
+    # The printer's state and progress (PrusaLink's password from the vault)
+    printer.passwordFile = config.sops.secrets."home-assistant-prusalink-password".path;
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
