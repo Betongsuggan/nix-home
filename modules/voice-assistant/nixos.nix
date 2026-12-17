@@ -1173,7 +1173,41 @@ in
       };
     };
 
-    my.home-automation.automations = mkIf (cfg.music.enable && cfg.music.speakers != { }) musicControl;
+    my.home-automation.automations = mkMerge [
+      (mkIf (cfg.music.enable && cfg.music.speakers != { }) musicControl)
+      # "Vem är jag?": answered from what the speech router heard, with no
+      # language model, so it also shows whether recognition works
+      (mkIf (cfg.speechRouter.enable && cfg.speechRouter.speakers.enable) {
+        who_is_speaking = {
+          alias = "Vem är det som pratar";
+          triggers = [
+            {
+              trigger = "conversation";
+              command = [
+                "[(kan du (berätta|säga)|vet du)] vem (är jag|jag är) [tack]"
+                "[(kan du (berätta|säga)|vet du)] vem [(är det|det är)] [som] (pratar|talar) [(nu|med dig)] [tack]"
+                "(känner du igen|vet du vem det är som|hör du vem) [(mig|min röst)] [(pratar|talar)]"
+                "[(can you tell me|do you know)] who (am i|i am)"
+                "[(can you tell me|do you know)] who [(is|this is)] (speaking|talking) [now]"
+                "do you (recognise|recognize) (me|my voice)"
+              ];
+            }
+          ];
+          actions = [
+            {
+              set_conversation_response = ''
+                {%- set english = trigger.sentence | lower is search('who|recogni') -%}
+                {%- set name = states('sensor.speaker') -%}
+                {%- if name in ['unknown', 'unavailable'] -%}
+                {{ "I don't recognise your voice." if english else 'Jag känner inte igen din röst.' }}
+                {%- else -%}
+                {{ ('You are ' if english else 'Du är ') ~ (name | capitalize) ~ '.' }}
+                {%- endif -%}'';
+            }
+          ];
+        };
+      })
+    ];
 
     # A registered node: its connection, and which assistant and wake word
     # it uses. Home Assistant connects out to it (ESPHome's API port)
