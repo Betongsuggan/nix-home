@@ -291,6 +291,7 @@
     # router prefers it and speaks with its own Piper voice when this host
     # sleeps
     swedishVoice.enable = true;
+    swedishVoice.voice = "Viktor";
     # Swedish with the National Library's fine-tune (KB-Whisper large): on
     # the same sentences it wrote "väderprognosen" and "Ingmarsö" where
     # large-v3-turbo wrote "väderpromossan" and "Inmarsö"; 0.3 s for eight
