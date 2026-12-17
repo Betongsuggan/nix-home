@@ -4,6 +4,13 @@ let
   domain = "rydback.net";
   baseDomain = "ts.${domain}";
 
+  # The household: the people who use the home's services besides the
+  # operator, and what they share. Kept as data (household.json) because the
+  # `household` command writes it (modules/household); everything else about
+  # a person follows from it: their login at the identity provider, their
+  # Nextcloud account, the shared calendar and lists.
+  household = builtins.fromJSON (builtins.readFile ./household.json);
+
   # The person operating the fleet
   operator = {
     # Login name and display name at the identity provider (modules/sso) and
@@ -278,6 +285,7 @@ rec {
     devices
     domain
     hosts
+    household
     operator
     plugs
     voiceNodes

@@ -84,6 +84,9 @@
   # `birger` Nextcloud account (app password from the vault). See modules/deck/SPEC.md
   my.deck.enable = true;
 
+  # `household`: add a person to the home (lib/household.json; modules/household)
+  my.household.enable = true;
+
   # The Claude Code sessions as part of the desktop: Mod+I inbox, window
   # titles and border colours per state, `agents new` (modules/agents)
   my.agents = {
