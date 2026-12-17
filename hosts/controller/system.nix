@@ -391,6 +391,13 @@ in
   # The home's devices and automations (modules/home-automation/SPEC.md)
   my.home-automation = {
     enable = true;
+    # Stockholm, to the precision of the city: enough for the forecast and
+    # the sun, and nothing that says where the home is
+    location = {
+      latitude = 59.33;
+      longitude = 18.07;
+    };
+    priceArea = "SE3";
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;

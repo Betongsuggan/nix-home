@@ -21,6 +21,9 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | --- | --- | --- | --- |
 | enable | bool | false | The integrations below in Home Assistant |
 | integrations | list of str | hue, shelly, prusalink, webostv, xiaomi_miio, mobile_app, smhi, nordpool, caldav, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface |
+| location | null or `{ latitude; longitude; }` | null | The home, to a town's precision: Home Assistant's location and the SMHI forecast |
+| priceArea | null or string | null | Nord Pool price area |
+| plugs | attrs name → address | the registry's plugs without this host's | Shelly plugs in Home Assistant |
 | provision.enable | bool | false | Apply the declaration below after every start |
 | provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
 | provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
@@ -73,18 +76,25 @@ What the declaration does not name is left alone, so exposing something by hand 
 
 The name goes through the reverse proxy and its certificate, a dependency loopback does not have; accepted for the sake of one rule. An existing entry is never edited, so an address is changed by declaring the entry with the new one and naming the old one in `provision.removedEntries` (done on controller for the Ollama server: `http://127.0.0.1:11434` → `https://llm.<domain>`).
 
-## Adding the devices (once, in Home Assistant: Settings → Devices & services → Add integration)
+## The devices
 
-| Device | Integration | What it asks for |
+Declared, set up by `ha-provision` when missing:
+
+| Device | Option | Note |
 | --- | --- | --- |
-| Hue bridge | Philips Hue | Found by itself or by address 192.168.50.164; press the button on the bridge. Rooms and scenes come along |
-| Shelly plugs | Shelly | Address of each plug (registry: `lib.plugs`). **Do not expose `controller`'s plug to the assistant**: it powers this host |
-| Printer | PrusaLink | `http://192.168.50.210` and the PrusaLink API key from the printer's menu |
-| TV | LG webOS TV | Address 192.168.50.204; accept the pairing on the TV |
-| Weather | SMHI | Home location |
-| Electricity price | Nord Pool | Price area (SE3 for Stockholm) |
-| Calendar | CalDAV | `https://cloud.<domain>/remote.php/dav`, the Nextcloud login name and an app password made for it (Nextcloud → Settings → Security → Devices & sessions) |
-| Phones | (the Home Assistant app) | Server `https://assistant.<domain>`; needs the tailnet on the phone |
+| Weather (SMHI) | `location` | Also Home Assistant's own location (sun times). A town's coordinates are enough |
+| Electricity price (Nord Pool) | `priceArea` | `SE3` for Stockholm |
+| Shelly plugs | `plugs` | From the registry (`lib.plugs`), without the plug of this host. Their switches are not exposed to the assistant unless `provision.exposed` names them |
+| Calendar (Nextcloud) | `provision.entries` in the host file | App password from the vault |
+
+Not declared yet:
+
+| Device | Why |
+| --- | --- |
+| Printer (PrusaLink) | Needs its PrusaLink password in the vault first (`http://192.168.50.210`, user `maker`); then one more `provision.entries` item, `optional` since the printer is often off |
+| TV (LG webOS) | Its pairing is confirmed on the TV's screen: a manual step by nature |
+| Robot vacuum | Needs the device token extracted from its app first |
+| Phones | The Home Assistant app signs in on the phone (`https://assistant.<domain>`, tailnet on) |
 
 ## Not here yet
 

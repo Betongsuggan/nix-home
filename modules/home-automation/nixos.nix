@@ -15,6 +15,7 @@ with lib;
 let
   cfg = config.my.home-automation;
   operator = inputs.self.lib.operator;
+  host = config.my.common.host;
 
   # ha-provision DECLARATION.json: sets up through Home Assistant's API what
   # its interface would otherwise be clicked for
@@ -98,6 +99,11 @@ in
               steps = mkOption {
                 type = types.listOf types.attrs;
                 description = "The answers to the integration's setup dialogue, one attrset per page. A value `{ secret = \"name\"; }` is read from `secrets.<name>`.";
+              };
+              optional = mkOption {
+                type = types.bool;
+                default = false;
+                description = "For a device that is often switched off: not being able to set it up is reported, without the run counting as failed.";
               };
             };
           }
@@ -210,6 +216,39 @@ in
       };
     };
 
+    location = mkOption {
+      type = types.nullOr (
+        types.submodule {
+          options = {
+            latitude = mkOption { type = types.float; };
+            longitude = mkOption { type = types.float; };
+          };
+        }
+      );
+      default = null;
+      example = {
+        latitude = 59.33;
+        longitude = 18.07;
+      };
+      description = "Where the home is, as precisely as the weather forecast and the sun's times need (a town is enough; this is in the repository). Sets Home Assistant's location and the SMHI forecast.";
+    };
+
+    priceArea = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "SE3";
+      description = "Nord Pool price area; with it the hourly electricity price is in Home Assistant.";
+    };
+
+    plugs = mkOption {
+      type = types.attrsOf types.str;
+      default = mapAttrs (_: plug: plug.address) (
+        filterAttrs (_: plug: plug.owner != host) inputs.self.lib.plugs
+      );
+      defaultText = literalExpression "the registry's Shelly plugs, without the one this host is powered through";
+      description = "Shelly plugs in Home Assistant (switch and power), by name → address. The plug of the host Home Assistant runs on is left out: something that can switch it can cut its own power.";
+    };
+
     integrations = mkOption {
       type = types.listOf types.str;
       default = [
@@ -277,6 +316,41 @@ in
         # by its state files, which nobody else may read
         User = "hass";
       };
+    };
+
+    # The devices and services that need no pairing: declared here, set up
+    # by ha-provision
+    my.home-automation.provision.entries =
+      optional (cfg.location != null) {
+        domain = "smhi";
+        match = { };
+        steps = [ { location = cfg.location; } ];
+      }
+      ++ optional (cfg.priceArea != null) {
+        domain = "nordpool";
+        match = { };
+        steps = [
+          {
+            areas = [ cfg.priceArea ];
+            currency = "SEK";
+          }
+        ];
+      }
+      ++ mapAttrsToList (_: address: rec {
+        domain = "shelly";
+        match.host = address;
+        steps = [
+          {
+            host = address;
+            port = 80;
+          }
+        ];
+        # A plug may be unplugged
+        optional = true;
+      }) cfg.plugs;
+
+    services.home-assistant.config.homeassistant = mkIf (cfg.location != null) {
+      inherit (cfg.location) latitude longitude;
     };
 
     services.home-assistant = {

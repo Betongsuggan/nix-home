@@ -12,7 +12,7 @@ DECLARATION.json:
     storage: path of Home Assistant's .storage directory (read only),
     secrets: { name: file },
     create_entries: bool (false: missing entries are only reported),
-    entries: [ { domain, match: { key: value }, steps: [ { field: value } ] } ],
+    entries: [ { domain, match: { key: value }, steps: [ { field: value } ], optional? } ],
     removed_entries: [ { domain, match } ],
     selects: { entity_id: option },
     agents: [ { name, entry: { domain, match }, tools: [name..], settings: {..} } ],
@@ -208,7 +208,10 @@ async def entries(session, declaration, dry):
                 await session.http.delete(f"{flows}/{result['flow_id']}", headers=headers)
             reason = result.get("errors") or result.get("reason") or result.get("message") or result
             print(f"entry NOT created: {label}: {reason}")
-            session.failed = True
+            # A device that is often switched off is not a failure of the
+            # setup; the next run finds it
+            if not entry.get("optional"):
+                session.failed = True
 
 
 def find_entry(stored, wanted):
