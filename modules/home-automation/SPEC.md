@@ -24,6 +24,8 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | location | null or `{ latitude; longitude; }` | null | The home, to a town's precision: Home Assistant's location and the SMHI forecast |
 | priceArea | null or string | null | Nord Pool price area |
 | plugs | attrs name → address | the registry's plugs without this host's | Shelly plugs in Home Assistant |
+| automations | attrs of attrs | `{ }` | The home's automations by id, as Home Assistant automations written in Nix |
+| announce | function (read-only) | | `announce "text or template"`: the action that says something in the home |
 | printer.address / username / passwordFile | strings | the registry's printer / `maker` / null | The 3D printer over PrusaLink; declared when the password file is set |
 | provision.enable | bool | false | Apply the declaration below after every start |
 | provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
@@ -77,6 +79,22 @@ What the declaration does not name is left alone, so exposing something by hand 
 
 The name goes through the reverse proxy and its certificate, a dependency loopback does not have; accepted for the sake of one rule. An existing entry is never edited, so an address is changed by declaring the entry with the new one and naming the old one in `provision.removedEntries` (done on controller for the Ollama server: `http://127.0.0.1:11434` → `https://llm.<domain>`).
 
+## Automations
+
+What the home does by itself is written in Nix and runs in Home Assistant with no language model involved: `automations.<id>` holds a Home Assistant automation as an attrset (`triggers`, `conditions`, `actions`, as in its YAML; `id`, `alias` and `mode = "single"` are filled in). The automations of a particular home are in its host's files (`hosts/controller/home.nix`), not in this module.
+
+```nix
+my.home-automation.automations.print_finished = {
+  alias = "Säg till när en utskrift är klar";
+  triggers = [ { trigger = "state"; entity_id = "sensor.prusa_core_one"; from = "printing"; to = "finished"; } ];
+  actions = [ (config.my.home-automation.announce "Utskriften är klar.") ];
+};
+```
+
+`announce` is the action for saying something: it calls the script `script.announce`, which speaks the message on every room node (`my.voice-assistant.satellites`) and leaves it as a notice in Home Assistant. Without a node there is only the notice.
+
+An automation taken out of Nix is gone after the rebuild. Ones made in Home Assistant's interface still work (they live in its state) and are the place to try something before it is written here.
+
 ## The devices
 
 Declared, set up by `ha-provision` when missing:
@@ -99,7 +117,7 @@ Not declared yet:
 
 ## Not here yet
 
-- Rooms, scenes and automations declared in Nix, with helpers for the recurring shapes
+- Rooms and scenes declared in Nix; helpers for the recurring automation shapes (motion light, button scene, phone notification)
 - The `home` command and the AI box action
 - Zigbee (coordinator, Zigbee2MQTT) and the first sensors
 - The nightly review that suggests automations

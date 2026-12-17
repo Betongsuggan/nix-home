@@ -11,6 +11,8 @@ let
   self = inputs.self.lib.hosts.controller;
 in
 {
+  imports = [ ./home.nix ];
+
   users.users.betongsuggan = {
     openssh.authorizedKeys.keys = [
       # Operator's YubiKey (FIDO resident, touch-only). Used during new-host
@@ -453,6 +455,9 @@ in
         "sensor.nord_pool_*_lowest_price"
         "sensor.nord_pool_*_highest_price"
         "sensor.prusa_core_one*"
+        # What the plugs measure (never their switches)
+        "sensor.*_plug_power"
+        "sensor.*_plug_energy"
         "media_player.web_chrome_on_linux"
       ];
       # The plug this host is powered through, should it ever be added

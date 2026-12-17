@@ -274,6 +274,36 @@ in
       };
     };
 
+    automations = mkOption {
+      type = types.attrsOf types.attrs;
+      default = { };
+      example = literalExpression ''
+        {
+          print_finished = {
+            alias = "Say when a print is done";
+            triggers = [ { trigger = "state"; entity_id = "sensor.printer"; to = "finished"; } ];
+            actions = [ (config.my.home-automation.announce "The print is done") ];
+          };
+        }
+      '';
+      description = ''
+        The home's automations, by id: Home Assistant automations written as
+        Nix attrsets (`triggers`, `conditions`, `actions`, as in its YAML).
+        They run in Home Assistant with no language model involved. The
+        automations of a particular home belong in its host's files.
+      '';
+    };
+
+    announce = mkOption {
+      type = types.functionTo types.attrs;
+      readOnly = true;
+      default = message: {
+        action = "script.announce";
+        data = { inherit message; };
+      };
+      description = "`announce \"text or template\"`: the action that says something in the home, for use in `automations`.";
+    };
+
     integrations = mkOption {
       type = types.listOf types.str;
       default = [
@@ -393,6 +423,49 @@ in
 
     my.home-automation.provision.secrets = mkIf (cfg.printer.passwordFile != null) {
       prusalink-password = cfg.printer.passwordFile;
+    };
+
+    services.home-assistant.config = {
+      automation = mapAttrsToList (
+        id: automation:
+        {
+          inherit id;
+          alias = id;
+          mode = "single";
+        }
+        // automation
+      ) cfg.automations;
+
+      # How the home says something: aloud on every room node, and as a
+      # notice in Home Assistant, so that it is not lost when nobody hears it
+      script.announce = {
+        alias = "Announce";
+        description = "Say a message in the home";
+        icon = "mdi:bullhorn";
+        mode = "queued";
+        fields.message = {
+          name = "Message";
+          description = "What to say";
+          required = true;
+          selector.text = { };
+        };
+        sequence =
+          optional (config.my.voice-assistant.satellites != [ ]) {
+            action = "assist_satellite.announce";
+            target.entity_id = config.my.voice-assistant.satellites;
+            data.message = "{{ message }}";
+            continue_on_error = true;
+          }
+          ++ [
+            {
+              action = "persistent_notification.create";
+              data = {
+                title = "Hemmet";
+                message = "{{ message }}";
+              };
+            }
+          ];
+      };
     };
 
     services.home-assistant.config.homeassistant = mkIf (cfg.location != null) {

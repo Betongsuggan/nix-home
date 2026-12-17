@@ -584,6 +584,13 @@ in
       description = "Address of the Ollama server the assistant's language model runs on, as Home Assistant reaches it.";
     };
 
+    satellites = mkOption {
+      type = types.listOf types.str;
+      readOnly = true;
+      default = mapAttrsToList (_: node: (nodeEntities node).satellite) cfg.nodes;
+      description = "The room nodes as Home Assistant entities (`assist_satellite.…`): what an announcement is spoken on.";
+    };
+
     backupPaths = mkOption {
       type = types.listOf types.str;
       readOnly = true;
