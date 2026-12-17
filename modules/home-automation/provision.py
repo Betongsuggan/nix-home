@@ -278,23 +278,34 @@ async def agents(session, declaration, dry):
         body = {"handler": [entry["entry_id"], "conversation"]}
         if current:
             body["subentry_id"] = current["subentry_id"]
-        async with session.http.post(flows, json=body, headers=headers) as response:
-            form = await response.json()
+        # Tools are declared by the name the interface shows; the dialogue
+        # tells which id each has here. A tool set whose integration is
+        # still loading (just after a start or a reload) is not offered yet:
+        # wait for it, and never save without it, which would take a tool
+        # set away from the agent
+        for attempt in range(13):
+            async with session.http.post(flows, json=body, headers=headers) as response:
+                form = await response.json()
+            if form.get("type") != "form":
+                break
+            apis = options_of(form, "llm_hass_api")
+            unknown = [name for name in agent["tools"] if name not in apis]
+            if not unknown or attempt == 12:
+                break
+            await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
+            await asyncio.sleep(5)
         if form.get("type") != "form":
             print(f"agent {agent['name']}: cannot open its settings: {form.get('reason') or form}")
             session.failed = True
             continue
-
-        # Tools are declared by the name the interface shows; the dialogue
-        # tells which id each has here
-        apis = options_of(form, "llm_hass_api")
-        unknown = [name for name in agent["tools"] if name not in apis]
         if unknown:
             print(
                 f"agent {agent['name']}: no such tools: {', '.join(unknown)} "
-                f"(there are: {', '.join(apis) or 'none'})"
+                f"(there are: {', '.join(apis) or 'none'}); left as it is"
             )
+            await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
             session.failed = True
+            continue
         wanted = {
             **agent["settings"],
             "llm_hass_api": [apis[name] for name in agent["tools"] if name in apis],
