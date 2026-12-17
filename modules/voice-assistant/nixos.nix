@@ -186,6 +186,106 @@ let
   nodeSpeakers = mapAttrs' (
     _: node: nameValuePair (nodeEntities node).satellite cfg.music.speakers.${node.speaker}
   ) (filterAttrs (_: node: node ? speaker && cfg.music.speakers ? ${node.speaker}) cfg.nodes);
+  # The speaker of the node that is asking (its satellite is busy with this
+  # very request), as a Jinja expression; none when no node is
+  askingSpeaker = ''${builtins.toJSON nodeSpeakers}.get(${builtins.toJSON (attrNames nodeSpeakers)} | select("is_state", "processing") | first | default(""))'';
+
+  # "Nästa låt", "pausa", "höj volymen": said in many ways, and a language
+  # model is slow and unsure with them, so they are sentences Home Assistant
+  # recognises itself. They act on the asking node's speaker if it has
+  # music, else on a speaker that has, else on the asking one
+  musicControl =
+    let
+      target = ''
+        {%- set here = ${askingSpeaker} -%}
+        {%- set active = ${builtins.toJSON (unique (attrValues cfg.music.speakers))} | select("is_state", ["playing", "paused"]) | list -%}
+        {{ here if here in active else (active | first | default(here or ${builtins.toJSON cfg.music.defaultSpeaker}, true)) }}'';
+      volume = step: {
+        action = "media_player.volume_set";
+        data.volume_level = "{{ [[(state_attr(player, 'volume_level') | float(0.3)) + ${step}, 1] | min, 0] | max }}";
+      };
+      commands = {
+        next = {
+          alias = "Musik: nästa låt";
+          sentences = [
+            "[(spela|byt till|hoppa till|ta)] nästa [(låt|låten|spår|spåret|sång|sången)] [tack]"
+            "(hoppa över|skippa|byt) [(den här|denna)] [(låt|låten|sång|sången)] [tack]"
+            "[play] [the] next [(song|track)] [please]"
+            "skip [(this|the)] [(song|track)] [please]"
+          ];
+          do.action = "media_player.media_next_track";
+        };
+        previous = {
+          alias = "Musik: förra låten";
+          sentences = [
+            "[(spela|byt till|gå till|ta)] (förra|föregående) [(låt|låten|spår|spåret|sång|sången)] [tack]"
+            "[play] [the] previous [(song|track)] [please]"
+          ];
+          do.action = "media_player.media_previous_track";
+        };
+        pause = {
+          alias = "Musik: pausa";
+          sentences = [
+            "pausa [(musiken|låten)] [tack]"
+            "pause [the music] [please]"
+          ];
+          do.action = "media_player.media_pause";
+        };
+        resume = {
+          alias = "Musik: fortsätt";
+          sentences = [
+            "fortsätt [(spela|spela musik|spela musiken|musiken)] [tack]"
+            "(resume|continue) [(the music|playing)] [please]"
+          ];
+          do.action = "media_player.media_play";
+        };
+        stop = {
+          alias = "Musik: stoppa";
+          sentences = [
+            "(stoppa|stäng av) (musiken|låten) [tack]"
+            "(stop|turn off) the music [please]"
+          ];
+          do.action = "media_player.media_stop";
+        };
+        louder = {
+          alias = "Musik: höj volymen";
+          sentences = [
+            "(höj [volymen]|högre [volym]|skruva upp [volymen]) [lite] [tack]"
+            "(louder|volume up|turn it up|turn up the volume) [please]"
+          ];
+          do = volume "0.15";
+        };
+        quieter = {
+          alias = "Musik: sänk volymen";
+          sentences = [
+            "(sänk [volymen]|lägre [volym]|skruva ner [volymen]) [lite] [tack]"
+            "(quieter|volume down|turn it down|turn down the volume) [please]"
+          ];
+          do = volume "-0.15";
+        };
+      };
+    in
+    mapAttrs' (
+      name: command:
+      nameValuePair "music_${name}" {
+        inherit (command) alias;
+        mode = "queued";
+        triggers = [
+          {
+            trigger = "conversation";
+            # Asked politely or not
+            command = map (
+              sentence: "[(kan du|skulle du kunna|can you|could you|please)] ${sentence}"
+            ) command.sentences;
+          }
+        ];
+        actions = [
+          { variables.player = target; }
+          (command.do // { target.entity_id = "{{ player }}"; })
+          { set_conversation_response = "Okej."; }
+        ];
+      }
+    ) commands;
 
   # ma-provision DECLARATION.json: sets up through Music Assistant's API what
   # its interface would otherwise be clicked for
@@ -928,6 +1028,8 @@ in
         prompt = removeSuffix "\n" cfg.agent.instructions;
       };
     };
+
+    my.home-automation.automations = mkIf (cfg.music.enable && cfg.music.speakers != { }) musicControl;
 
     # A registered node: its connection, and which assistant and wake word
     # it uses. Home Assistant connects out to it (ESPHome's API port)

@@ -117,6 +117,8 @@ It reports sources and plugins that exist without being declared. It also keeps 
 
 Home Assistant's own play intent finds tracks, albums and artists but no radio stations or podcasts. The module therefore declares the script `script.play_music` (fields: what to play, its kind including `radio` and `podcast`, and the speaker by the name people say, from `music.speakers`; the language model is told entity names but never entity ids, so a field that wants an entity cannot be filled by it), which calls `music_assistant.play_media`. Exposed to the assistant it is a tool of the language model. Once, in the UI:
 
+**Next, previous, pause, continue, stop, louder, quieter** are sentences Home Assistant recognises itself (automations `music_next` … `music_quieter`, Swedish and English, with or without "kan du" and "tack"), so they act at once and no language model is asked. They act on the speaker of the node that was asked if it has music, else on a speaker that has, else on the asking one. A phrasing that is not covered still goes to the model: add it to the sentences in `musicControl`.
+
 1. In Music Assistant, per player: Settings → Players → the player → **expose to Home Assistant** (browser players are not passed on by default)
 2. In Home Assistant: Settings → Voice assistants → Expose: the media players (with a sayable alias each) and the script **Play music**
 `music.defaultMix` names the playlist that plays, shuffled, for a request that names nothing ("play some music"): the script then offers the kind `mix`. On controller it is YouTube Music's Supermix, the mix of what the account listens to most, given as a URI (`ytmusic://playlist/<id>`): by name, Music Assistant's search found an unrelated public playlist.
