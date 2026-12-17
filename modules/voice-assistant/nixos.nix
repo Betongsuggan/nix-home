@@ -880,7 +880,8 @@ in
         # the file the next time the same words are asked for. With two
         # voices behind one service that file is whoever spoke first:
         # "Okej." in the fallback voice for ever, with the better one awake
-        # (2026-12-17). The cache is switched off with what Home Assistant
+        # (2026-12-17). The router keeps them instead, per voice. Home
+        # Assistant's cache is switched off with what Home Assistant
         # calls its legacy options, which are only read from the first
         # `tts:` platform entry: MaryTTS is that entry and nothing else (an
         # engine that points at a server nobody runs). In memory an answer
@@ -1278,8 +1279,12 @@ in
               "127.0.0.1:${toString (localTtsPort language cfg.languages.${language})}"
               "--remote"
               remote
+              # Short answers in the remote voice, kept for the next time
+              "--cache"
+              "/var/cache/tts-router-${language}"
             ];
             DynamicUser = true;
+            CacheDirectory = "tts-router-${language}";
             Restart = "on-failure";
             RestartSec = 5;
           };

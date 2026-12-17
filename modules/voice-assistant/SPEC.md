@@ -178,7 +178,7 @@ Each language has a Piper voice on this host, which always answers. Piper's Swed
 
 - Home Assistant sees one service and one voice name (the Piper voice): what a service is and which voices it has is always answered by Piper, so nothing in Home Assistant changes when the remote comes and goes. The remote speaks with its own voice whatever name is asked for
 - So the voice differs with the AI host awake or asleep. Timers, "god morgon" and the music sentences are spoken either way
-- Home Assistant's speech cache on disk is switched off with a router in place (`tts:` legacy options, carried by a MaryTTS entry that is otherwise unused): it kept each short answer as a file and replayed it, so "Okej." or "Timer startad" stayed in whichever voice said it first. In memory an answer is still kept for a minute
+- **Short answers are kept by the router, per voice** (`/var/cache/tts-router-<language>`): what the remote voice has said (up to 20 s, the newest 1000) is played from there the next time the same words are asked for, at once, and also while the remote is away, so "Okej." and "Timer startad" keep the same voice. What Piper says is never kept; another voice on the remote starts from nothing (the router asks the remote which voice it has once a minute). Home Assistant's own speech cache on disk is switched off for this (`tts:` legacy options, carried by a MaryTTS entry that is otherwise unused): it knows one service and one voice name and kept whoever spoke first. In memory it still keeps an answer for a minute
 - `journalctl -u tts-router-sv` says for each request which one spoke and how long the first audio took
 
 ## Notes
