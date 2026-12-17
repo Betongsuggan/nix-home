@@ -643,6 +643,12 @@ in
         description = "The Ollama model. gemma4:12b calls the play tool reliably and keeps to Swedish, where qwen3.5:9b answered in Norwegian and claimed actions it had not taken (2026-12-16).";
       };
 
+      think = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Whether the model reasons before it answers. Off: left unset, gemma4 thinks by default, which made each step of a request generate 150-600 tokens where 15-60 do (measured 2026-12-17: several seconds per step, and a request is often two to five steps). On gives better answers to questions of fact at that price.";
+      };
+
       tools = mkOption {
         type = types.listOf types.str;
         default = [ "Assist" ] ++ optional config.my.fleet-actions.gateway.enable "fleet";
@@ -918,7 +924,7 @@ in
       inherit (cfg.agent) name tools;
       entry = ollamaEntry;
       settings = {
-        inherit (cfg.agent) model;
+        inherit (cfg.agent) model think;
         prompt = removeSuffix "\n" cfg.agent.instructions;
       };
     };
