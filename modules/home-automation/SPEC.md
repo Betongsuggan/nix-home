@@ -91,7 +91,7 @@ Not declared yet:
 
 | Device | Why |
 | --- | --- |
-| Printer (PrusaLink) | Needs its PrusaLink password in the vault first (`http://192.168.50.210`, user `maker`); then one more `provision.entries` item, `optional` since the printer is often off |
+| Printer (PrusaLink) | Needs its PrusaLink password in the vault first (`lib.devices.prusa-core-one`, user `maker`); then one more `provision.entries` item, `optional` since the printer is often off |
 | TV (LG webOS) | Its pairing is confirmed on the TV's screen: a manual step by nature |
 | Robot vacuum | Needs the device token extracted from its app first |
 | Phones | The Home Assistant app signs in on the phone (`https://assistant.<domain>`, tailnet on) |

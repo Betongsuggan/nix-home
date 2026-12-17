@@ -214,6 +214,23 @@ let
       tailnetIp = "100.64.0.7";
     };
 
+    # Reserved addresses on the home LAN (DHCP reservations on the router,
+    # by `mac`), by kind, so a device's address says what it is:
+    #   .5          controller
+    #   .200-.209   smart plugs
+    #   .210-.219   printers and appliances
+    #   .220-.229   voice nodes (kitchen .220, living room .221)
+    #   .230-.239   media (the TV is still at .204)
+
+    # The 3D printer (PrusaLink on port 80); powered through the `printer`
+    # plug below
+    prusa-core-one = {
+      type = "printer";
+      description = "Prusa CORE One";
+      address = "192.168.50.210";
+      mac = "f8:b3:b7:91:f2:bb";
+    };
+
     # Shelly Plug S Gen3 smart plugs on the home LAN (modules/shelly-plug).
     # Addresses are DHCP reservations on the router, keyed by `mac`; the
     # plugs have no device password. `description` is written to the plug
