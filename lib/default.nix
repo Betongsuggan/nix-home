@@ -245,6 +245,8 @@ let
       description = "Kitchen voice node";
       address = "192.168.50.220";
       mac = "20:f8:3b:09:6c:c1";
+      # The name in my.voice-assistant.music.speakers its own requests play on
+      speaker = "köket";
     };
 
     # Shelly Plug S Gen3 smart plugs on the home LAN (modules/shelly-plug).
@@ -283,7 +285,8 @@ let
   # The voice assistant's room nodes (modules/voice-assistant): devices of
   # type `voice-node` with a DHCP-reserved `address` and their `mac`, from
   # which the module derives the node's entities in Home Assistant. Optional:
-  # `language` (which assistant it uses; default the preferred one) and
+  # `language` (which assistant it uses; default the preferred one),
+  # `speaker` (its name as a speaker for music) and
   # `wakeWord` (as the device offers it, e.g. "Okay Nabu"). E.g.
   #   kitchen = { type = "voice-node"; description = "..."; address = "192.168.50.x"; mac = "..."; };
   voiceNodes = lib.filterAttrs (_: d: (d.type or null) == "voice-node") devices;

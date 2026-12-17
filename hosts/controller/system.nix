@@ -499,6 +499,9 @@ in
     # The names people say → Music Assistant's players in Home Assistant.
     # Only the browser player until the room nodes are in
     music.speakers."datorn" = "media_player.web_chrome_on_linux";
+    # The kitchen node as Music Assistant hands it back (not the device's own
+    # media player, which is the same name without the _2)
+    music.speakers."köket" = "media_player.home_assistant_voice_096cc1_media_player_2";
     music.defaultSpeaker = "media_player.web_chrome_on_linux";
     music.radioStations = [
       "P1"

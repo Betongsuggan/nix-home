@@ -181,6 +181,11 @@ let
       player = "media_player.${id}_media_player";
     };
   nodePlayers = mapAttrsToList (_: node: (nodeEntities node).player) cfg.nodes;
+  # A node that is also a speaker (`speaker`, a name in `music.speakers`):
+  # its satellite entity → the player its own requests play on
+  nodeSpeakers = mapAttrs' (
+    _: node: nameValuePair (nodeEntities node).satellite cfg.music.speakers.${node.speaker}
+  ) (filterAttrs (_: node: node ? speaker && cfg.music.speakers ? ${node.speaker}) cfg.nodes);
 
   # ma-provision DECLARATION.json: sets up through Music Assistant's API what
   # its interface would otherwise be clicked for
@@ -789,7 +794,10 @@ in
                 selector.select.options = attrNames cfg.music.speakers;
               };
             };
-            variables.player = "{{ ${builtins.toJSON cfg.music.speakers}.get(speaker | default('', true) | lower, ${builtins.toJSON cfg.music.defaultSpeaker}) }}";
+            # The speaker that was named; else the one of the room node that
+            # is asking (its satellite is busy with this very request); else
+            # the default
+            variables.player = "{{ ${builtins.toJSON cfg.music.speakers}.get(speaker | default('', true) | lower) or ${builtins.toJSON nodeSpeakers}.get(${builtins.toJSON (attrNames nodeSpeakers)} | select('is_state', 'processing') | first | default('')) or ${builtins.toJSON cfg.music.defaultSpeaker} }}";
             sequence = [
               {
                 # The household's own mix starts at a random place
@@ -981,6 +989,10 @@ in
     };
 
     assertions = [
+      {
+        assertion = all (node: node ? speaker -> cfg.music.speakers ? ${node.speaker}) (attrValues cfg.nodes);
+        message = "a voice node's `speaker` must be a name in my.voice-assistant.music.speakers";
+      }
       {
         assertion =
           (cfg.music.enable && cfg.music.playCheck.enable)

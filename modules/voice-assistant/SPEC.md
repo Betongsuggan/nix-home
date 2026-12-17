@@ -41,7 +41,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
 | sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
 | sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
-| music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named |
+| music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named and the request does not come from a node that has a `speaker` |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
@@ -84,7 +84,7 @@ A rebuild of this host then:
 - sets its assistant, and its wake word when one is named (`select.home_assistant_voice_<last six of the MAC>_assistant` / `_wake_word`; the Voice Preview Edition names itself after its MAC)
 - makes it a player in Music Assistant (`hass_players` takes in the node's media player) and hands that player back to Home Assistant (`expose_player_to_ha`), which is what `music.speakers` names
 
-What stays for the declaration afterwards: the node's name for music (`music.speakers."köket" = "<the Music Assistant player's entity in Home Assistant>"`), which is known once the player exists; `journalctl -u ha-provision -u ma-provision` shows what was found.
+What stays for the declaration afterwards: the node's name for music (`music.speakers."köket" = "<the Music Assistant player's entity in Home Assistant>"`), which is known once the player exists (Developer tools → States shows it), and `speaker = "köket"` on the node in the registry. With that, a request to play that names no speaker plays on the node that was asked: the play tool takes the speaker of the node whose satellite is busy with the request, and `defaultSpeaker` only when none is (the chat in a browser).
 
 **Waking the AI host at the wake word**: with `speechRouter.wake` set, an automation runs that command the moment any node starts listening, so the host of the language model is waking while the request is still being spoken.
 
