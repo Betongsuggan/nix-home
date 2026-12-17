@@ -97,8 +97,8 @@ in
                 description = "What tells this entry from others of the integration: fields of its stored data (host and port, a URL). An entry that has them exists already.";
               };
               steps = mkOption {
-                type = types.listOf types.attrs;
-                description = "The answers to the integration's setup dialogue, one attrset per page. A value `{ secret = \"name\"; }` is read from `secrets.<name>`.";
+                type = types.either (types.listOf types.attrs) (types.attrsOf types.attrs);
+                description = "The answers to the integration's setup dialogue: a list, one attrset per page in order, or an attrset by page name for a dialogue whose pages vary (Shelly first lists discovered devices, when there are any). A value `{ secret = \"name\"; }` is read from `secrets.<name>`.";
               };
               optional = mkOption {
                 type = types.bool;
@@ -364,12 +364,15 @@ in
       ++ mapAttrsToList (_: address: rec {
         domain = "shelly";
         match.host = address;
-        steps = [
-          {
+        # By page: with Bluetooth on the host the dialogue first lists the
+        # devices it has discovered, and "manual" is the way past that list
+        steps = {
+          user.device = "manual";
+          user_manual = {
             host = address;
             port = 80;
-          }
-        ];
+          };
+        };
         # A plug may be unplugged
         optional = true;
       }) cfg.plugs

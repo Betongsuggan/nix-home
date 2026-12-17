@@ -191,9 +191,23 @@ async def entries(session, declaration, dry):
             flows, json={"handler": entry["domain"]}, headers=headers
         ) as response:
             result = await response.json()
-        for step in entry["steps"]:
-            if result.get("type") != "form":
+        # The answers are a list, given in order, or a set by page name, for
+        # a dialogue whose pages depend on what it finds (a page that lists
+        # discovered devices only when there are any)
+        steps = entry["steps"]
+        answered = 0
+        while result.get("type") == "form" and not result.get("errors") and answered < 10:
+            page = result.get("step_id")
+            if isinstance(steps, dict):
+                if page not in steps:
+                    result = {"type": "form", "flow_id": result["flow_id"], "errors": f"no answer declared for the page {page!r}"}
+                    break
+                step = steps[page]
+            elif answered < len(steps):
+                step = steps[answered]
+            else:
                 break
+            answered += 1
             async with session.http.post(
                 f"{flows}/{result['flow_id']}",
                 json=resolved(step, declaration["secrets"]),
