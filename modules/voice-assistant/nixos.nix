@@ -290,7 +290,8 @@ let
         actions = [
           { variables.player = target; }
           (command.do // { target.entity_id = "{{ player }}"; })
-          { set_conversation_response = "Okej."; }
+          # Nothing is said: the music changing is the answer
+          { set_conversation_response = ""; }
         ];
       }
     ) commands;
@@ -815,7 +816,7 @@ in
           You are a voice assistant for Home Assistant.
           Answer questions about the world truthfully.
           Answer in plain text. Keep it simple and to the point.
-          To play anything, use the Play music tool. After starting or changing music, answer with the artist and the title of the song before you start playing anything
+          To play anything, use the Play music tool. It starts the music a few seconds after your answer: answer in a few words that you are putting it on
           For the next or previous song, pausing, resuming, stopping and the volume, use the media tools (HassMediaNext, HassMediaPrevious, HassMediaPause, HassMediaUnpause, HassSetVolume) on the speaker that is playing.
           Never say that something is done unless a tool call did it. If no tool fits, say that you cannot do it.
           For a timer, an alarm or a reminder in some time from now ("om 20 sekunder", "in ten minutes"), start a timer with the HassStartTimer tool. An alarm or reminder at a time of day is not possible: say so.
@@ -980,6 +981,26 @@ in
             # is asking (its satellite is busy with this very request); else
             # the default
             variables.player = "{{ ${builtins.toJSON cfg.music.speakers}.get(speaker | default('', true) | lower) or ${builtins.toJSON nodeSpeakers}.get(${builtins.toJSON (attrNames nodeSpeakers)} | select('is_state', 'processing') | first | default('')) or ${builtins.toJSON cfg.music.defaultSpeaker} }}";
+            # Handed on and not waited for: finding the music takes seconds
+            # (five for a playlist at YouTube Music), and the answer is
+            # spoken first. The price is that the model is not told when
+            # nothing was found
+            sequence = [
+              {
+                action = "script.turn_on";
+                target.entity_id = "script.play_music_start";
+                data.variables = {
+                  player = "{{ player }}";
+                  media = "{{ media | default('', true) }}";
+                  media_type = "{{ media_type }}";
+                };
+              }
+            ];
+          };
+          # The playing itself; not a tool of the model
+          play_music_start = {
+            alias = "Play music (start)";
+            mode = "queued";
             sequence = [
               {
                 # The household's own mix starts at a random place
