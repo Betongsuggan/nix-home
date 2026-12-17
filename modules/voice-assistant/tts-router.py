@@ -71,7 +71,6 @@ class Router:
         downstream.write(first)
 
         async def forward():
-            nonlocal downstream
             while data := await reader.read(65536):
                 if not answered:
                     sent.append(data)
