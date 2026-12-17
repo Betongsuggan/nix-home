@@ -56,7 +56,7 @@ Anything blocky supports but this module does not expose goes straight into `ser
 
 ## Router setup (ASUS)
 
-1. **LAN → DHCP Server → DNS Server 1** = this host's LAN IP; leave DNS Server 2 empty, or devices will fall back to it when they feel like it. Devices pick it up as their leases renew (toggle a device's network to force it).
+1. **LAN → DHCP Server → DNS Server 1** = this host's LAN IP; leave DNS Server 2 empty, or devices will fall back to it when they feel like it. On the same page set **Advertise router's IP in addition to user-specified DNS** to **No**: with it on, the router is handed out as a second resolver, and a device that asks it gets unfiltered answers and the public address for names in `customDomains` (seen 2026-12-17: the kitchen voice node fetched its spoken answer from `assistant.<domain>` through the public address and was refused). Devices pick it up as their leases renew (toggle a device's network to force it).
 2. **Catching hardcoded resolvers** (a TV that asks `8.8.8.8` regardless of DHCP) needs the router to redirect every outbound port-53 packet to this host, with this host itself exempted so its own reverse lookups to the router do not loop. Stock ASUSWRT 3.0.0.4 had this as *AiProtection → Parental Controls → DNS Filtering* (Global Filter Mode *Custom 1*, client list entry *No Filtering* for this host). **The 3.0.0.6.102 firmware line dropped it.** On that firmware the options are Asuswrt-Merlin (*WAN → DNS Director*, same settings) or OpenWrt. Decide from evidence: a LAN device that is online but absent from the query log is bypassing DHCP, and only then is a firmware change worth it.
 3. Check from a client with `nslookup lgsmartad.com`: the answer must be `0.0.0.0`.
 
