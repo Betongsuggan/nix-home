@@ -294,6 +294,12 @@ async def agents(session, declaration, dry):
                 break
             await session.http.delete(f"{flows}/{form['flow_id']}", headers=headers)
             await asyncio.sleep(5)
+        if form.get("reason") == "entry_not_loaded":
+            # The model's server is asleep or off, an ordinary state: Home
+            # Assistant loads the entry when it answers again, and the agent
+            # keeps the settings it has until the next run
+            print(f"agent {agent['name']}: its server does not answer now; settings not checked")
+            continue
         if form.get("type") != "form":
             print(f"agent {agent['name']}: cannot open its settings: {form.get('reason') or form}")
             session.failed = True
