@@ -870,9 +870,28 @@ in
         # Music; the home's own devices are in modules/home-automation
         "music_assistant"
         "radio_browser"
-      ];
+      ]
+      # Only there to carry the setting that turns the speech cache off
+      # (see `tts` below)
+      ++ optional (cfg.ttsRouter.remotes != { }) "marytts";
       config = {
         default_config = { };
+        # Home Assistant keeps every short spoken answer on disk and plays
+        # the file the next time the same words are asked for. With two
+        # voices behind one service that file is whoever spoke first:
+        # "Okej." in the fallback voice for ever, with the better one awake
+        # (2026-12-17). The cache is switched off with what Home Assistant
+        # calls its legacy options, which are only read from the first
+        # `tts:` platform entry: MaryTTS is that entry and nothing else (an
+        # engine that points at a server nobody runs). In memory an answer
+        # is kept for a minute, the shortest allowed
+        tts = mkIf (cfg.ttsRouter.remotes != { }) [
+          {
+            platform = "marytts";
+            cache = false;
+            time_memory = 60;
+          }
+        ];
         homeassistant = {
           name = "Home";
           unit_system = "metric";
@@ -1226,7 +1245,11 @@ in
           "automations.yaml"
           "scripts.yaml"
           "scenes.yaml"
-        ];
+        ]
+      # What the speech cache had kept
+      ++ optional (
+        cfg.ttsRouter.remotes != { }
+      ) "R ${config.services.home-assistant.configDir}/tts - - - - -";
 
     services.wyoming.faster-whisper.servers = mapAttrs (language: l: {
       enable = true;
