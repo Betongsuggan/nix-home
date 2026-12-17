@@ -657,6 +657,8 @@ in
           Answer questions about the world truthfully.
           Answer in plain text. Keep it simple and to the point.
           To play anything, use the Play music tool. After starting or changing music, answer with the artist and the title of the song before you start playing anything
+          Never say that something is done unless a tool call did it. If no tool fits, say that you cannot do it.
+          For a timer, an alarm or a reminder in some time from now ("om 20 sekunder", "in ten minutes"), start a timer with the HassStartTimer tool. An alarm or reminder at a time of day is not possible: say so.
         '';
         description = "The model's instructions: Home Assistant's default three lines, then the household's own.";
       };
