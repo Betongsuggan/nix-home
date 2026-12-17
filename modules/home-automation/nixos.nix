@@ -27,6 +27,19 @@ let
     ];
   } (builtins.readFile ./provision.py);
 
+  # custom_sentences/<language>/<name>.yaml (JSON is YAML)
+  sentences = pkgs.linkFarm "ha-custom-sentences" (
+    concatLists (
+      mapAttrsToList (
+        language: files:
+        mapAttrsToList (name: content: {
+          name = "${language}/${name}.yaml";
+          path = pkgs.writeText "${name}.yaml" (builtins.toJSON ({ inherit language; } // content));
+        }) files
+      ) cfg.sentences
+    )
+  );
+
   declaration = pkgs.writeText "ha-provision.json" (
     builtins.toJSON {
       url = "http://127.0.0.1:${toString config.my.voice-assistant.port}";
@@ -294,6 +307,25 @@ in
       '';
     };
 
+    sentences = mkOption {
+      type = types.attrsOf (types.attrsOf types.attrs);
+      default = { };
+      example = literalExpression ''
+        {
+          sv.timers = {
+            intents.HassStartTimer.data = [ { sentences = [ "ställ [en] timer på <timer_duration>" ]; } ];
+          };
+        }
+      '';
+      description = ''
+        More ways of saying what Home Assistant understands by itself:
+        language → file name → the content of a custom sentences file
+        (`intents`, `lists`, `expansion_rules`; the language's own rules such
+        as `<timer_duration>` can be used). They are preferred over the
+        built-in sentences and need no language model.
+      '';
+    };
+
     announce = mkOption {
       type = types.functionTo types.attrs;
       readOnly = true;
@@ -342,6 +374,13 @@ in
         message = "my.home-automation builds on the Home Assistant of my.voice-assistant, which is off on this host";
       }
     ];
+
+    # The declared sentences as Home Assistant's custom_sentences directory.
+    # They are read when a language is first used, so a change restarts it
+    systemd.tmpfiles.rules = [
+      "L+ ${config.services.home-assistant.configDir}/custom_sentences - - - - ${sentences}"
+    ];
+    systemd.services.home-assistant.restartTriggers = [ sentences ];
 
     sops.secrets."home-assistant-owner-password" = mkIf cfg.provision.enable {
       key = "services/home-assistant/owner-password";

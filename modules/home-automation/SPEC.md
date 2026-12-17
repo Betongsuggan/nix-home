@@ -25,6 +25,7 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | priceArea | null or string | null | Nord Pool price area |
 | plugs | attrs name → address | the registry's plugs without this host's | Shelly plugs in Home Assistant |
 | automations | attrs of attrs | `{ }` | The home's automations by id, as Home Assistant automations written in Nix |
+| sentences | attrs (language → file → content) | `{ }` | More ways of saying what Home Assistant understands by itself (custom sentences: `intents`, `lists`, `expansion_rules`), preferred over the built-in ones; no language model. Rendered to `custom_sentences/` in the state directory; a change restarts Home Assistant |
 | announce | function (read-only) | | `announce "text or template"`: the action that says something in the home |
 | printer.address / username / passwordFile | strings | the registry's printer / `maker` / null | The 3D printer over PrusaLink; declared when the password file is set |
 | provision.enable | bool | false | Apply the declaration below after every start |

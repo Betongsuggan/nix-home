@@ -1020,6 +1020,48 @@ in
         steps = [ match ];
       }) cfg.nodes;
 
+    # Timers, the way people ask for them. Home Assistant's own Swedish
+    # sentences know only "sätt/starta en timer på …"; with "om" ("sätt en
+    # timer om tio minuter") the request matched its *delayed command*
+    # sentence ("<do something> om <time>") instead: no timer, nothing
+    # rings, and ten minutes later "sätt en timer" is run as a command
+    # (2026-12-17). English has the same trap with "in". These are
+    # preferred over the built-in ones; a mishearing of "sätt" as "sett"
+    # is taken too
+    my.home-automation.sentences = {
+      sv.timers = {
+        intents.HassStartTimer.data = [
+          {
+            sentences = [
+              "<timer_ask> [(en|ett)] <timer_word> [(på|om|i|för)] <timer_duration>"
+              "<timer_ask> [(en|ett)] <timer_duration>[s] <timer_word>"
+              "<timer_word> [(på|om|i|för)] <timer_duration>"
+              "(väck mig|säg till|påminn mig) om <timer_duration>"
+            ];
+          }
+        ];
+        expansion_rules = {
+          timer_word = "(timer[n]|tajmer[n]|äggklocka[n]|tidur[et]|alarm[et]|larm[et]|nedräkning[en])";
+          timer_ask = "[(kan du|skulle du kunna|jag vill|jag skulle vilja|jag har|vi vill)] (starta|sätt|sätta|sett|satt|ställ|ställa|ställt|ha|skapa|lägg|lägga)";
+        };
+      };
+      en.timers = {
+        intents.HassStartTimer.data = [
+          {
+            sentences = [
+              "<timer_ask> [(a|an|the)] <timer_word> [(for|in|of)] <timer_duration>"
+              "<timer_word> [(for|in|of)] <timer_duration>"
+              "(wake me|remind me|tell me) in <timer_duration>"
+            ];
+          }
+        ];
+        expansion_rules = {
+          timer_word = "(timer|alarm|countdown)";
+          timer_ask = "[(can you|could you|please|i want to|i would like to)] (start|set|create|have|put on)";
+        };
+      };
+    };
+
     my.home-automation.provision.agents = optional (cfg.llmUrl != null) {
       inherit (cfg.agent) name tools;
       entry = ollamaEntry;
