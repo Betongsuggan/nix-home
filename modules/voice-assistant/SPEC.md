@@ -36,6 +36,8 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
 | speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
+| speechRouter.speakers.enable | bool | false | Work out who is speaking from enrolled voiceprints; `sensor.speaker` in Home Assistant |
+| speechRouter.speakers.model / threshold | package / float | 3D-Speaker CAM++ / 0.6 | The speaker-embedding model, and the similarity from which a voice counts as a person's |
 | sso.enable | bool | `my.sso.enable` | Log in through Kanidm (community `auth_oidc` integration) |
 | sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
 | sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
@@ -136,6 +138,18 @@ The always-on host can only run a small Whisper model (about 2 s per request, so
 - Otherwise the local Whisper answers, and the `wake` command runs in the background (at most every two minutes), so the next request a little later is heard by the better model
 - A remote that fails mid-request falls back to the local service for that request
 - `journalctl -u speech-router-sv` shows for every request which side heard it, how long it took and the text
+
+## Who is speaking
+
+With `speechRouter.speakers.enable`, the speech router also works out who is speaking. Every request's audio passes through it anyway; a small speaker-embedding model (sherpa-onnx, on this host's CPU, a few hundredths of a second) turns the request into a voiceprint and compares it with the ones people have enrolled. The closest person at or above `threshold` is the speaker, otherwise `unknown`.
+
+- **Home Assistant** is told before the request's text goes back, over a webhook only this host can call: `sensor.speaker` holds the name or `unknown`, with `score` and `heard_at` as attributes. Automations and the model's instructions can read it
+- **Enrolling** is the one manual step, since a voice cannot be declared: `sudo speakers enrol <name>` makes the next 8 requests spoken to the assistant that person's voiceprints (say ordinary sentences of a few seconds, from where you usually stand); `sudo speakers list`, `sudo speakers forget <name>`. The voiceprints are in `/var/lib/speech-router/voices` on this host only, and in `backupPaths`
+- `journalctl -u speech-router-sv` shows for every request who it took the speaker for and every person's score
+
+It is a convenience for choosing whose calendar or music, **never a proof of identity**: a recording or a similar voice passes. Requests shorter than a second are not judged. The router does not know which room a request came from, so `sensor.speaker` is the last speaker in the home.
+
+Measured so far only with synthetic voices (2026-12-17, 6 sentences enrolled each, 6 short commands tested each): the same voice scored 0.70-0.85, the other enrolled voice at most 0.37, a voice that was not enrolled at most 0.49; all 18 were judged right at 0.6. Real voices across a kitchen will score lower and closer together; the threshold is to be set from the log.
 
 ## The fleet's tools
 

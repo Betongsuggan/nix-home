@@ -20,12 +20,68 @@ let
   # speech-router: a Wyoming speech-to-text service that prefers a remote
   # whisper.cpp server and falls back to the local one
   speechRouter = pkgs.writers.writePython3Bin "speech-router" {
-    libraries = [ pkgs.python3Packages.wyoming ];
+    libraries = with pkgs.python3Packages; [
+      wyoming
+      # Speaker recognition
+      sherpa-onnx
+      numpy
+    ];
     flakeIgnore = [
       "E501"
       "W503"
     ];
   } (builtins.readFile ./speech-router.py);
+
+  # Who is speaking (speechRouter.speakers): where the voiceprints are, and
+  # the webhook over which the router tells Home Assistant
+  speakersDir = "/var/lib/speech-router/voices";
+  speakerWebhook = "speech-router-speaker";
+
+  # speakers enrol NAME [N] | list | forget NAME: the voiceprints people
+  # have enrolled. Enrolling means the next N requests spoken to the
+  # assistant are taken as that person's voice
+  speakersCommand = pkgs.writeShellApplication {
+    name = "speakers";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = ''
+      dir=${speakersDir}
+      if [ "$(id -u)" != 0 ]; then
+        echo "speakers: run it with sudo (the voiceprints belong to the speech router)" >&2
+        exit 1
+      fi
+      case "''${1:-list}" in
+        enrol)
+          name=''${2:?speakers enrol NAME [REQUESTS]}
+          case "$name" in
+            *[!a-z0-9_-]*) echo "speakers: a name is lower-case letters, digits, - and _" >&2; exit 1 ;;
+          esac
+          install -d -o speech-router -g speech-router -m 0750 "$dir"
+          echo "$name ''${3:-8}" >"$dir/enrol"
+          chown speech-router:speech-router "$dir/enrol"
+          echo "The next ''${3:-8} requests spoken to the assistant are enrolled as $name's voice."
+          echo "Say ordinary sentences of a few seconds each, from where you usually stand."
+          ;;
+        list)
+          for file in "$dir"/*.json; do
+            [ -e "$file" ] || { echo "nobody is enrolled"; break; }
+            echo "$(basename "$file" .json): $(jq length "$file") voiceprints"
+          done
+          [ ! -e "$dir/enrol" ] || echo "enrolling: $(cat "$dir/enrol") (name, requests left)"
+          ;;
+        forget)
+          rm -f "$dir/''${2:?speakers forget NAME}.json" "$dir/enrol"
+          echo "forgotten: $2"
+          ;;
+        *)
+          echo "usage: speakers enrol NAME [REQUESTS] | list | forget NAME" >&2
+          exit 1
+          ;;
+      esac
+    '';
+  };
 
   # With the router in front, the local service moves aside and the router
   # takes the language's port: Home Assistant keeps talking to the same one
@@ -504,6 +560,30 @@ in
           is answered locally and the next one finds it up.
         '';
       };
+
+      speakers = {
+        enable = mkEnableOption ''
+          working out who is speaking: the router compares each request's
+          voice with the voiceprints people have enrolled (`speakers enrol
+          <name>`) and tells Home Assistant (`sensor.speaker`). A convenience
+          for choosing whose calendar or music, never a proof of identity'';
+
+        model = mkOption {
+          type = types.package;
+          default = pkgs.fetchurl {
+            url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx";
+            hash = "sha256-mNr5vPHIq/PbN0/sTCel7afFhwW7PxgNBXsIWnKoi7U=";
+          };
+          defaultText = literalExpression "3D-Speaker CAM++ (VoxCeleb, 16 kHz) from sherpa-onnx's model releases";
+          description = "The speaker-embedding model (ONNX, as sherpa-onnx takes them). About 28 MB; a voiceprint takes a few hundredths of a second on a CPU.";
+        };
+
+        threshold = mkOption {
+          type = types.float;
+          default = 0.6;
+          description = "Similarity (0 to 1) from which a voice counts as an enrolled person's; below it the speaker is `unknown`. With synthetic voices the same voice scored 0.70-0.85, another enrolled one up to 0.37 and a stranger up to 0.49 (2026-12-17); to be set from real voices.";
+        };
+      };
     };
 
     sso = {
@@ -598,7 +678,9 @@ in
         config.services.home-assistant.configDir
       ]
       # DynamicUser: the state is under /var/lib/private
-      ++ optional cfg.music.enable "/var/lib/private/music-assistant";
+      ++ optional cfg.music.enable "/var/lib/private/music-assistant"
+      ++ optional (cfg.speechRouter.enable && cfg.speechRouter.speakers.enable) "/var/lib/speech-router";
+      # Enrolled voices cannot be declared: they are recordings of people
       description = "What a backup of this host has to include.";
     };
   };
@@ -729,6 +811,33 @@ in
         # Automations and scripts made in the UI live in the state directory
         "automation ui" = "!include automations.yaml";
         "script ui" = "!include scripts.yaml";
+        # Who spoke last, as the speech router tells it over a webhook that
+        # only this host can call: `sensor.speaker` is a person's name or
+        # `unknown`, with how sure it was and when
+        template = mkIf (cfg.speechRouter.enable && cfg.speechRouter.speakers.enable) [
+          {
+            triggers = [
+              {
+                trigger = "webhook";
+                webhook_id = speakerWebhook;
+                local_only = true;
+                allowed_methods = [ "POST" ];
+              }
+            ];
+            sensor = [
+              {
+                name = "Speaker";
+                unique_id = "voice_assistant_speaker";
+                icon = "mdi:account-voice";
+                state = "{{ trigger.json.speaker }}";
+                attributes = {
+                  score = "{{ trigger.json.score }}";
+                  heard_at = "{{ now().isoformat() }}";
+                };
+              }
+            ];
+          }
+        ];
         # A request that reaches the language model finds its host awake:
         # woken the moment a room node hears its wake word, while the
         # request is still being spoken
@@ -967,9 +1076,25 @@ in
                   "--language"
                   language
                 ]
+                ++ optionals cfg.speechRouter.speakers.enable [
+                  "--speaker-model"
+                  "${cfg.speechRouter.speakers.model}"
+                  "--speakers-dir"
+                  speakersDir
+                  "--speaker-threshold"
+                  (toString cfg.speechRouter.speakers.threshold)
+                  "--speaker-webhook"
+                  "http://127.0.0.1:${toString cfg.port}/api/webhook/${speakerWebhook}"
+                ]
+                # Last: everything after --wake is the command
                 ++ optionals (cfg.speechRouter.wake != [ ]) ([ "--wake" ] ++ cfg.speechRouter.wake)
               );
-              DynamicUser = true;
+              # One account for the routers of all languages: they share the
+              # enrolled voiceprints
+              User = "speech-router";
+              Group = "speech-router";
+              StateDirectory = "speech-router";
+              StateDirectoryMode = "0750";
               Restart = "on-failure";
               RestartSec = 5;
             };
@@ -977,6 +1102,16 @@ in
         ) cfg.languages
       ))
     ];
+
+    users.users.speech-router = mkIf cfg.speechRouter.enable {
+      isSystemUser = true;
+      group = "speech-router";
+    };
+    users.groups.speech-router = mkIf cfg.speechRouter.enable { };
+
+    environment.systemPackages = optional (
+      cfg.speechRouter.enable && cfg.speechRouter.speakers.enable
+    ) speakersCommand;
 
     sops.secrets."music-assistant-admin-password" =
       mkIf (cfg.music.enable && cfg.music.provision.enable)

@@ -517,6 +517,8 @@ in
       enable = true;
       remote = "http://${inputs.self.lib.tailnet.fqdn "desktop"}:8010/inference";
       wake = [ "/run/current-system/sw/bin/wake-desktop" ];
+      # Who is speaking, from enrolled voiceprints (`sudo speakers enrol <name>`)
+      speakers.enable = true;
     };
   };
   # The fleet's tools (desktop modes and the rest) as one MCP server on

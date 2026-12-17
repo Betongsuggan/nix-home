@@ -2,6 +2,8 @@
 
 usage: speech-router --uri tcp://HOST:PORT --local tcp://HOST:PORT
                      --remote http://HOST:PORT/inference --language LANG
+                     [--speaker-model FILE --speakers-dir DIR
+                      [--speaker-webhook URL] [--speaker-threshold N]]
                      [--wake COMMAND...]
 
 Listens as a Wyoming speech-to-text service. A request goes to the remote
@@ -9,6 +11,9 @@ whisper.cpp server (`whisper-server`, on a machine with a graphics card)
 when that answers, and to the local Wyoming service otherwise. When the
 remote does not answer, the wake command is run in the background, so that
 the next request finds it up.
+
+With a speaker model, each request's voice is also compared with the
+voiceprints people have enrolled, and Home Assistant is told who spoke.
 """
 
 import argparse
@@ -22,6 +27,7 @@ import urllib.request
 import uuid
 import wave
 from functools import partial
+from pathlib import Path
 from urllib.parse import urlparse
 
 from wyoming.asr import Transcribe, Transcript
@@ -39,8 +45,104 @@ REMOTE_TIMEOUT = 10
 WAKE_EVERY = 120
 
 
+class Speakers:
+    """Who is speaking: a voiceprint of each request, compared with the
+    ones people have enrolled. A convenience (whose calendar, whose music),
+    never a proof of identity.
+
+    The directory holds one `<name>.json` per person (a list of voiceprints)
+    and, while someone is enrolling, `enrol` ("<name> <requests left>")."""
+
+    # Below this much speech a voiceprint says little
+    MIN_SECONDS = 1.0
+    # What the model was trained on, and what Home Assistant sends
+    SAMPLE_RATE = 16000
+
+    def __init__(self, model, directory, threshold):
+        import numpy
+        import sherpa_onnx
+
+        self.numpy = numpy
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.threshold = threshold
+        self.extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
+            sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=model, num_threads=2)
+        )
+
+    def voiceprint(self, start, chunks):
+        """The voiceprint of a request (a unit vector), or None when there
+        is too little of it or its format is not the model's."""
+        numpy = self.numpy
+        if start is None or start.width != 2 or start.rate != self.SAMPLE_RATE:
+            return None
+        samples = numpy.frombuffer(b"".join(chunk.audio for chunk in chunks), dtype=numpy.int16)
+        if start.channels > 1:
+            samples = samples.reshape(-1, start.channels).mean(axis=1)
+        if len(samples) < self.MIN_SECONDS * start.rate:
+            return None
+        stream = self.extractor.create_stream()
+        stream.accept_waveform(sample_rate=start.rate, waveform=samples.astype(numpy.float32) / 32768)
+        stream.input_finished()
+        vector = numpy.array(self.extractor.compute(stream), dtype=numpy.float32)
+        return vector / (numpy.linalg.norm(vector) or 1.0)
+
+    def enrolled(self):
+        """{name: [voiceprint..]}, read each time: enrolling changes it
+        while the router runs, and there are a handful of small files."""
+        people = {}
+        for path in sorted(self.directory.glob("*.json")):
+            people[path.stem] = [
+                self.numpy.array(vector, dtype=self.numpy.float32) for vector in json.loads(path.read_text())
+            ]
+        return people
+
+    def enrol(self, vector):
+        """Add the voiceprint to the person who is enrolling, if anyone;
+        that person's name then."""
+        ticket = self.directory / "enrol"
+        if not ticket.exists():
+            return None
+        name, left = ticket.read_text().split()
+        path = self.directory / f"{name}.json"
+        vectors = json.loads(path.read_text()) if path.exists() else []
+        vectors.append([float(value) for value in vector])
+        path.write_text(json.dumps(vectors))
+        if int(left) > 1:
+            ticket.write_text(f"{name} {int(left) - 1}")
+        else:
+            ticket.unlink()
+        LOG.info("speaker: enrolled a voiceprint for %s (%d now, %d to go)", name, len(vectors), int(left) - 1)
+        return name
+
+    def identify(self, start, chunks):
+        """(name or None, score, {name: score}) for a request. The score of
+        a person is the similarity to the closest of their voiceprints."""
+        vector = self.voiceprint(start, chunks)
+        if vector is None:
+            return None, 0.0, {}
+        enrolling = self.enrol(vector)
+        if enrolling:
+            return enrolling, 1.0, {enrolling: 1.0}
+        scores = {
+            name: max(float(vector @ known) for known in vectors)
+            for name, vectors in self.enrolled().items()
+            if vectors
+        }
+        if not scores:
+            return None, 0.0, {}
+        best = max(scores, key=scores.get)
+        return (best if scores[best] >= self.threshold else None), scores[best], scores
+
+
 class Router:
     def __init__(self, args):
+        self.speakers = (
+            Speakers(args.speaker_model, args.speakers_dir, args.speaker_threshold)
+            if args.speaker_model
+            else None
+        )
+        self.speaker_webhook = args.speaker_webhook
         self.local = args.local
         self.remote = args.remote
         self.language = args.language
@@ -146,6 +248,35 @@ class Router:
         LOG.info("local, %.1f s: %s", time.monotonic() - began, text)
         return text
 
+    def publish(self, name, score):
+        """Tell Home Assistant who spoke (blocking; a local webhook)."""
+        request = urllib.request.Request(
+            self.speaker_webhook,
+            data=json.dumps({"speaker": name or "unknown", "score": round(score, 2)}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        urllib.request.urlopen(request, timeout=2).close()
+
+    async def who(self, start, chunks):
+        """Who is speaking, published before the request's text goes back,
+        so that whatever acts on the text can know. Never in the way of the
+        request: any failure here is only logged."""
+        if self.speakers is None:
+            return
+        try:
+            began = time.monotonic()
+            name, score, scores = await asyncio.to_thread(self.speakers.identify, start, chunks)
+            LOG.info(
+                "speaker: %s (%s), %.2f s",
+                name or "unknown",
+                ", ".join(f"{person} {value:.2f}" for person, value in sorted(scores.items())) or "nobody enrolled",
+                time.monotonic() - began,
+            )
+            if self.speaker_webhook:
+                await asyncio.to_thread(self.publish, name, score)
+        except Exception as error:  # noqa: BLE001
+            LOG.warning("speaker: not identified (%s)", error)
+
 
 class Handler(AsyncEventHandler):
     def __init__(self, router, *args, **kwargs):
@@ -169,7 +300,10 @@ class Handler(AsyncEventHandler):
                 self.start = AudioStart(rate=chunk.rate, width=chunk.width, channels=chunk.channels)
             self.chunks.append(chunk)
         elif AudioStop.is_type(event.type):
-            text = await self.router.transcribe(self.start, self.chunks, self.language)
+            text, _ = await asyncio.gather(
+                self.router.transcribe(self.start, self.chunks, self.language),
+                self.router.who(self.start, self.chunks),
+            )
             await self.write_event(Transcript(text=text, language=self.language).event())
             return False
         return True
@@ -187,6 +321,10 @@ def main():
     parser.add_argument("--local", required=True, help="the local Wyoming speech-to-text service")
     parser.add_argument("--remote", required=True, help="the remote whisper-server inference URL")
     parser.add_argument("--language", required=True, help="language of requests that name none")
+    parser.add_argument("--speaker-model", help="speaker-embedding model (ONNX); with it, who is speaking is worked out")
+    parser.add_argument("--speakers-dir", help="where the enrolled voiceprints are")
+    parser.add_argument("--speaker-threshold", type=float, default=0.6, help="similarity from which a voice counts as that person's")
+    parser.add_argument("--speaker-webhook", help="Home Assistant webhook URL that is told who spoke")
     parser.add_argument("--wake", nargs=argparse.REMAINDER, default=[], help="command that wakes the remote")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
