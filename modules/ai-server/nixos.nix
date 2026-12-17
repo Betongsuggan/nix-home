@@ -35,6 +35,52 @@ let
     };
   };
 
+  # Sidecar containers that run only while someone uses them (option
+  # onDemand.idleTimeout): a socket on the port the consumers know starts
+  # `<name>-proxy` (systemd-socket-proxyd), which starts the container on a
+  # loopback port of its own; when the proxy has seen no connection for the
+  # idle time it exits and the container, StopWhenUnneeded, stops with it.
+  # Idle they cost about 10 W between them (desktop plug, 2026-12-17).
+  onDemand = filterAttrs (_: s: s.enable) {
+    comfyui = {
+      inherit (cfg.comfyui) enable port;
+      listen = "0.0.0.0";
+    };
+    speaches = {
+      inherit (cfg.voice) enable port;
+      listen = "0.0.0.0";
+    };
+    searxng = {
+      inherit (cfg.search) enable port;
+      listen = "127.0.0.1";
+    };
+    tika = {
+      inherit (cfg.documents) enable port;
+      listen = "127.0.0.1";
+    };
+    jupyter = {
+      inherit (cfg.codeInterpreter) enable port;
+      listen = "127.0.0.1";
+    };
+  };
+  demand = cfg.onDemand.idleTimeout != null;
+  # Where the container itself listens: behind the proxy when on demand
+  inner = port: if demand then port + 10000 else port;
+  innerHost = if demand then "127.0.0.1" else "0.0.0.0";
+  # `docker run` returns before the application listens; the container's
+  # ExecStartPost holds the start job (and with it the proxy's first
+  # connection) until the port answers
+  waitForPort = pkgs.writeShellScript "wait-for-port" ''
+    for _ in $(seq 1 600); do
+      if ${pkgs.bash}/bin/bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null; then
+        exit 0
+      fi
+      sleep 1
+    done
+    echo "nothing listens on 127.0.0.1:$1 after 10 min" >&2
+    exit 1
+  '';
+
   # The Swedish voice (kokoro-sv): Kokoro-82M fine-tuned for Swedish, with a
   # neural pronunciation model. Everything it reads is fetched here, by
   # hash; the package itself would download from Hugging Face at first use
@@ -111,6 +157,37 @@ in
         ) cfg.gpuStt.languages
       );
     }
+    {
+      config = mkIf (cfg.enable && demand) {
+        systemd.sockets = mapAttrs' (
+          name: s:
+          nameValuePair "${name}-proxy" {
+            description = "${name} on demand";
+            wantedBy = [ "sockets.target" ];
+            socketConfig.ListenStream = "${s.listen}:${toString s.port}";
+          }
+        ) onDemand;
+        systemd.services = mkMerge [
+          (mapAttrs' (
+            name: s:
+            nameValuePair "${name}-proxy" {
+              description = "${name}: starts the container with the first connection, stops it when idle";
+              requires = [ "${name}.service" ];
+              after = [ "${name}.service" ];
+              serviceConfig = {
+                ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${cfg.onDemand.idleTimeout} 127.0.0.1:${toString (inner s.port)}";
+                DynamicUser = true;
+              };
+            }
+          ) onDemand)
+          (mapAttrs (name: s: {
+            unitConfig.StopWhenUnneeded = true;
+            serviceConfig.ExecStartPost = "${waitForPort} ${toString (inner s.port)}";
+          }) onDemand)
+        ];
+        virtualisation.oci-containers.containers = mapAttrs (_: _: { autoStart = false; }) onDemand;
+      };
+    }
   ];
 
   options.my.ai-server = {
@@ -168,6 +245,21 @@ in
         Models to keep present on the host. Pulled in the background after
         Ollama starts; existing models are left in place. Not destructive —
         removing a model from this list does not delete it.
+      '';
+    };
+
+    onDemand.idleTimeout = mkOption {
+      type = types.nullOr types.str;
+      default = "15min";
+      example = "1h";
+      description = ''
+        The sidecar containers (ComfyUI, Speaches, SearXNG, Tika, Jupyter)
+        run only while someone uses them: a socket on each one's port starts
+        the container at the first connection, and it stops again after this
+        long (a systemd time span) without one. Idle they draw about 10 W
+        between them. The first request after a stop waits for the start
+        (ComfyUI up to a minute, the others seconds). null keeps them running
+        all the time.
       '';
     };
 
@@ -823,9 +915,9 @@ in
             "python"
             "main.py"
             "--listen"
-            "0.0.0.0"
+            innerHost
             "--port"
-            (toString cfg.comfyui.port)
+            (toString (inner cfg.comfyui.port))
             "--lowvram"
           ];
         };
@@ -835,8 +927,8 @@ in
           image = cfg.voice.image;
           pull = "always";
           environment = {
-            UVICORN_HOST = "0.0.0.0";
-            UVICORN_PORT = toString cfg.voice.port;
+            UVICORN_HOST = innerHost;
+            UVICORN_PORT = toString (inner cfg.voice.port);
           };
           volumes = [ "${cfg.voice.dataDir}:/home/ubuntu/.cache/huggingface" ];
           extraOptions = [ "--network=host" ];
@@ -846,7 +938,7 @@ in
           serviceName = "searxng";
           image = cfg.search.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString cfg.search.port}:8080" ];
+          ports = [ "127.0.0.1:${toString (inner cfg.search.port)}:8080" ];
           environment.SEARXNG_BASE_URL = "http://localhost:${toString cfg.search.port}/";
           volumes = [
             "${./searxng}/settings.yml:/etc/searxng/settings.yml:ro"
@@ -863,14 +955,14 @@ in
           serviceName = "tika";
           image = cfg.documents.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString cfg.documents.port}:9998" ];
+          ports = [ "127.0.0.1:${toString (inner cfg.documents.port)}:9998" ];
         };
 
         jupyter = mkIf cfg.codeInterpreter.enable {
           serviceName = "jupyter";
           image = cfg.codeInterpreter.image;
           pull = "always";
-          ports = [ "127.0.0.1:${toString cfg.codeInterpreter.port}:8888" ];
+          ports = [ "127.0.0.1:${toString (inner cfg.codeInterpreter.port)}:8888" ];
           volumes = [ "${cfg.codeInterpreter.dataDir}:/home/jovyan/work" ];
           environment = {
             JUPYTER_ENABLE_LAB = "yes";
@@ -955,8 +1047,10 @@ in
 
     systemd.services.speaches-pull-models = mkIf cfg.voice.enable {
       description = "Pre-pull STT/TTS models into Speaches";
-      after = [ "speaches.service" ];
-      requires = [ "speaches.service" ];
+      # Through the socket when on demand: a Requires on the container would
+      # keep it running for as long as this oneshot stays active
+      after = [ (if demand then "speaches-proxy.socket" else "speaches.service") ];
+      requires = [ (if demand then "speaches-proxy.socket" else "speaches.service") ];
       wantedBy = [ "multi-user.target" ];
 
       path = [ pkgs.curl ];
