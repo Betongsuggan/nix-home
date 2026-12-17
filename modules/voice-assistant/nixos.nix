@@ -354,6 +354,11 @@ let
         type = types.str;
         description = "Piper voice (https://rhasspy.github.io/piper-samples), downloaded on first start";
       };
+      voiceFiles = mkOption {
+        type = types.nullOr types.package;
+        default = null;
+        description = "A directory with `<voice>.onnx` and `<voice>.onnx.json`, for a voice this version of wyoming-piper does not know by name (its list of voices is built in) and so cannot download itself.";
+      };
       sttPort = mkOption {
         type = types.port;
         description = "Loopback port of this language's speech-to-text (Wyoming)";
@@ -404,6 +409,21 @@ in
           # sentence right where stock `base` does not
           sttModel = "KBLab/kb-whisper-base";
           voice = "sv_SE-alma-medium";
+          # Newer than wyoming-piper 2.2.2's list of voices: fetched here
+          voiceFiles = pkgs.linkFarm "piper-sv_SE-alma-medium" (
+            mapAttrsToList
+              (name: hash: {
+                inherit name;
+                path = pkgs.fetchurl {
+                  url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/alma/medium/${name}";
+                  inherit hash;
+                };
+              })
+              {
+                "sv_SE-alma-medium.onnx" = "sha256-91RV62r+sdueKQXVvX5BFa/NNxDg05m2pAmBdm0y/tw=";
+                "sv_SE-alma-medium.onnx.json" = "sha256-aSQ4CJL3aa+pL8ayj/kdVYaQ1/tOPvjL+CHO+tyPOP4=";
+              }
+          );
           assistant = "Svenska";
           ttsLanguage = "sv_SE";
           sttPort = 10300;
@@ -1336,6 +1356,10 @@ in
       enable = true;
       inherit (l) voice;
       uri = "tcp://127.0.0.1:${toString l.ttsPort}";
+      extraArgs = optionals (l.voiceFiles != null) [
+        "--data-dir"
+        "${l.voiceFiles}"
+      ];
     }) cfg.languages;
 
     my.reverse-proxy = {

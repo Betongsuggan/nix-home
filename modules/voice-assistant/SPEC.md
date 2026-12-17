@@ -27,7 +27,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | enable | bool | false | Home Assistant, Whisper and Piper on this host |
 | domain | string | `assistant.<domain>` | FQDN; tailnet sources only |
 | port | port | 8123 | Loopback port of Home Assistant |
-| languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services |
+| languages | attrs | `sv`, `en` | Per Whisper language code: `sttModel`, `voice`, `sttPort`, `ttsPort`. Each language gets its own pair of services. `voiceFiles` (a directory with the voice's `.onnx` and `.onnx.json`) is for a voice the packaged wyoming-piper does not know by name and cannot download: Swedish Alma is fetched this way |
 | preferredLanguage | string | `sv` | The language whose assistant is the default |
 | agent.name / model / think / tools / instructions | strings, bool, list, lines | `Ollama Conversation` / `gemma4:12b` / false / Assist + fleet / a few lines | The language model's conversation agent, applied by the declared setup |
 | languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
