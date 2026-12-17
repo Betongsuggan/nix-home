@@ -158,6 +158,8 @@ It is a convenience for choosing whose calendar or music, **never a proof of ide
 
 Measured so far only with synthetic voices (2026-12-17, 6 sentences enrolled each, 6 short commands tested each): the same voice scored 0.70-0.85, the other enrolled voice at most 0.37, a voice that was not enrolled at most 0.49; all 18 were judged right at 0.6. Real voices across a kitchen will score lower and closer together; the threshold is to be set from the log.
 
+First real use (2026-12-17 on controller, one person enrolled with eight requests, 90 requests judged): 49 recognised at 0.61-0.88; the same person's short commands scored 0.40-0.59 ("Sätt en timer på en minut." 0.52-0.61, "Vad är klockan?" 0.42-0.44), commands that were also misheard 0.31-0.36, and what was certainly not that person (the assistant hearing itself 0.04-0.14, a Piper voice 0.25, silence) 0.25 or less. Controller therefore runs with `threshold = 0.45`; the module's default stays 0.6. Open: how a second real person scores against the first.
+
 ## The fleet's tools
 
 With `my.fleet-actions.gateway.enable` on the same host, Home Assistant can call the fleet's MCP tools (desktop's modes and the rest). Once, in the UI: Add integration → **Model Context Protocol** → URL `http://127.0.0.1:8767/mcp`. Then in the Ollama conversation agent's settings, tick the new entry next to Assist under "Control Home Assistant". Tools that ask for a confirmation are not offered to it.

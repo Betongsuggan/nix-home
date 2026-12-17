@@ -534,6 +534,14 @@ in
       wake = [ "/run/current-system/sw/bin/wake-desktop" ];
       # Who is speaking, from enrolled voiceprints (`sudo speakers enrol <name>`)
       speakers.enable = true;
+      # From the first evening of real use (2026-12-17, one person
+      # enrolled, 90 requests): recognised requests scored 0.61-0.88, the
+      # same person's short commands ("sätt en timer") 0.40-0.59, and
+      # everything that was certainly someone or something else (the
+      # assistant's own voice, a synthetic voice, silence) 0.25 or less.
+      # In the synthetic test before, a stranger reached 0.49: to be looked
+      # at again when a second person is enrolled
+      speakers.threshold = 0.45;
     };
   };
   # The fleet's tools (desktop modes and the rest) as one MCP server on
