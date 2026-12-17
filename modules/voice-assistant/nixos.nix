@@ -110,6 +110,22 @@ let
     match.url = cfg.llmUrl;
   };
 
+  # A room node's entities in Home Assistant. The Voice Preview Edition
+  # names itself after the last six digits of its MAC address, and the
+  # entity ids follow from that name; a node only needs its MAC here
+  nodeEntities =
+    node:
+    let
+      id = "home_assistant_voice_${substring 6 6 (toLower (replaceStrings [ ":" ] [ "" ] node.mac))}";
+    in
+    {
+      satellite = "assist_satellite.${id}_assist_satellite";
+      assistant = "select.${id}_assistant";
+      wakeWord = "select.${id}_wake_word";
+      player = "media_player.${id}_media_player";
+    };
+  nodePlayers = mapAttrsToList (_: node: (nodeEntities node).player) cfg.nodes;
+
   # ma-provision DECLARATION.json: sets up through Music Assistant's API what
   # its interface would otherwise be clicked for
   musicProvision = pkgs.writers.writePython3Bin "ma-provision" {
@@ -145,10 +161,25 @@ let
         base_url = "https://${cfg.music.domain}";
         external_url = "https://${cfg.music.domain}";
       };
-      providers = map (domain: {
-        inherit domain;
-        values = { };
-      }) cfg.music.provision.sources;
+      providers =
+        map (domain: {
+          inherit domain;
+          values = { };
+        }) cfg.music.provision.sources
+        # The room nodes as Music Assistant's players: it takes them in
+        # from Home Assistant by entity
+        ++ optional (cfg.music.provision.linkHomeAssistant && cfg.nodes != { }) {
+          domain = "hass_players";
+          values.players = nodePlayers;
+        };
+      provider_settings = optionalAttrs (cfg.music.provision.linkHomeAssistant && cfg.nodes != { }) {
+        hass_players.players = nodePlayers;
+      };
+      # ... and hands each back to Home Assistant as a player of its own,
+      # which is what the play tool plays on
+      player_settings = listToAttrs (
+        map (player: nameValuePair player { expose_player_to_ha = true; }) nodePlayers
+      );
     }
   );
 
@@ -691,6 +722,26 @@ in
         # Automations and scripts made in the UI live in the state directory
         "automation ui" = "!include automations.yaml";
         "script ui" = "!include scripts.yaml";
+        # A request that reaches the language model finds its host awake:
+        # woken the moment a room node hears its wake word, while the
+        # request is still being spoken
+        shell_command = mkIf (cfg.speechRouter.wake != [ ]) {
+          wake_ai_host = escapeShellArgs cfg.speechRouter.wake;
+        };
+        automation = mkIf (cfg.speechRouter.wake != [ ]) [
+          {
+            id = "wake_ai_host_on_wake_word";
+            alias = "Wake the AI host when a room node starts listening";
+            mode = "single";
+            triggers = [
+              {
+                trigger = "template";
+                value_template = "{{ states.assist_satellite | selectattr('state', 'eq', 'listening') | list | count > 0 }}";
+              }
+            ];
+            actions = [ { action = "shell_command.wake_ai_host"; } ];
+          }
+        ];
         "scene ui" = "!include scenes.yaml";
       };
     };
@@ -726,7 +777,15 @@ in
         domain = "ollama";
         match.url = cfg.llmUrl;
         steps = [ match ];
-      };
+      }
+      ++ mapAttrsToList (_: node: rec {
+        domain = "esphome";
+        match = {
+          host = node.address;
+          port = 6053;
+        };
+        steps = [ match ];
+      }) cfg.nodes;
 
     my.home-automation.provision.agents = optional (cfg.llmUrl != null) {
       inherit (cfg.agent) name tools;
@@ -736,6 +795,19 @@ in
         prompt = removeSuffix "\n" cfg.agent.instructions;
       };
     };
+
+    # A registered node: its connection, and which assistant and wake word
+    # it uses. Home Assistant connects out to it (ESPHome's API port)
+    my.home-automation.provision.selects = mkMerge (
+      mapAttrsToList (
+        _: node:
+        {
+          ${(nodeEntities node).assistant} =
+            cfg.languages.${node.language or cfg.preferredLanguage}.assistant;
+        }
+        // optionalAttrs (node ? wakeWord) { ${(nodeEntities node).wakeWord} = node.wakeWord; }
+      ) cfg.nodes
+    );
 
     my.home-automation.provision.assistants = mapAttrsToList (language: l: {
       name = l.assistant;

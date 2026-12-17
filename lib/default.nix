@@ -248,7 +248,10 @@ let
   ) (lib.filterAttrs (_: d: (d.type or null) == "shelly-plug") devices);
 
   # The voice assistant's room nodes (modules/voice-assistant): devices of
-  # type `voice-node` with a DHCP-reserved `address`, e.g.
+  # type `voice-node` with a DHCP-reserved `address` and their `mac`, from
+  # which the module derives the node's entities in Home Assistant. Optional:
+  # `language` (which assistant it uses; default the preferred one) and
+  # `wakeWord` (as the device offers it, e.g. "Okay Nabu"). E.g.
   #   kitchen = { type = "voice-node"; description = "..."; address = "192.168.50.x"; mac = "..."; };
   voiceNodes = lib.filterAttrs (_: d: (d.type or null) == "voice-node") devices;
 in

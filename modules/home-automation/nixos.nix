@@ -38,6 +38,7 @@ let
       create_entries = cfg.provision.createEntries;
       inherit (cfg.provision) entries agents assistants;
       removed_entries = cfg.provision.removedEntries;
+      inherit (cfg.provision) selects;
       secrets = mapAttrs (name: _: "/run/credentials/ha-provision.service/${name}") cfg.provision.secrets;
       expose_new = cfg.provision.exposeNew;
       exposed = cfg.provision.exposed;
@@ -131,6 +132,15 @@ in
           Assistant's own). Matched by name, created when missing and kept
           equal to this. `modules/voice-assistant` declares its own.
         '';
+      };
+
+      selects = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = {
+          "select.kitchen_assistant" = "Svenska";
+        };
+        description = "Dropdown choices of devices (`select` entities: a room node's assistant, its wake word), kept at the declared option.";
       };
 
       dryRun = mkOption {

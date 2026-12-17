@@ -14,6 +14,7 @@ DECLARATION.json:
     create_entries: bool (false: missing entries are only reported),
     entries: [ { domain, match: { key: value }, steps: [ { field: value } ] } ],
     removed_entries: [ { domain, match } ],
+    selects: { entity_id: option },
     agents: [ { name, entry: { domain, match }, tools: [name..], settings: {..} } ],
     assistants: [ { name, preferred, stt: { domain, match }, tts: { domain, match },
                     agent: { name, entry } | null, settings: {..} } ],
@@ -411,6 +412,33 @@ async def assistants(session, declaration, dry):
                 )
 
 
+async def selects(session, declaration, dry):
+    """Choices a device offers as a dropdown (which assistant a room node
+    uses, its wake word): kept at the declared option."""
+    states = {state["entity_id"]: state for state in await session.command("get_states")}
+    for entity, option in declaration["selects"].items():
+        state = states.get(entity)
+        if state is None:
+            print(f"choice {entity}: does not exist (yet), skipped")
+            continue
+        if state["state"] == option:
+            continue
+        offered = state["attributes"].get("options", [])
+        if option not in offered:
+            print(f"choice {entity}: no option {option!r}; there are: {', '.join(offered)}")
+            session.failed = True
+            continue
+        print(f"choice {entity}: {state['state']!r} -> {option!r}")
+        if not dry:
+            await session.command(
+                "call_service",
+                domain=entity.split(".")[0],
+                service="select_option",
+                service_data={"option": option},
+                target={"entity_id": entity},
+            )
+
+
 async def removals(session, declaration, dry):
     """Entries declared as removed are deleted: the way an entry is
     replaced (a new address) without the old one staying behind. Only when
@@ -529,6 +557,7 @@ async def provision(declaration, dry):
         await agents(session, declaration, dry)
         await asyncio.sleep(3)
         await assistants(session, declaration, dry)
+        await selects(session, declaration, dry)
         await removals(session, declaration, dry)
         await exposure(session, declaration, dry)
         await aliases(session, declaration, dry)

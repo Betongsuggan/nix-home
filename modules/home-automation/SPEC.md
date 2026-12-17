@@ -30,6 +30,7 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | provision.removedEntries | list of `{ domain; match; }` | `[ ]` | Entries deleted when they exist, last and only after everything else went through: how an entry is replaced |
 | provision.createEntries | bool | true | Off: missing entries are only reported |
 | provision.secrets | attrs of files | `{ }` | Secrets that entry steps name with `{ secret = "…"; }` |
+| provision.selects | attrs of str | `{ }` | Dropdown choices of devices (a node's assistant, its wake word), kept at the declared option |
 | provision.agents / assistants | lists | `[ ]` | The language model's agents and the voice assistants; unlike entries, kept equal to the declaration. Declared by `modules/voice-assistant` |
 | provision.dryRun | bool | false | Only report what would change |
 

@@ -11,6 +11,8 @@ DECLARATION.json:
     secrets: { name: file },
     core: { domain: { key: value } },
     providers: [ { domain, values: { key: value } } ],
+    provider_settings: { domain: { key: value } },
+    player_settings: { player_id: { key: value } },
     public_url: Music Assistant's address as others reach it,
     home_assistant: null | { url, public_url, username, password_file } }
 
@@ -143,8 +145,12 @@ async def providers(session, declaration, dry):
             reason = result.get("errors") or result.get("error") or result.get("description")
             print(f"provider NOT set up: {domain}: {reason}")
             session.failed = True
-        else:
+        elif domain in {c["domain"] for c in await session.command("config/providers")}:
             print(f"provider set up: {domain}")
+        else:
+            # It said yes and is not there: something it depends on is missing
+            print(f"provider NOT set up: {domain}: it did not appear after its setup")
+            session.failed = True
     # What exists besides the declaration, so that it can be moved into it
     listed = await session.command("config/providers")
     by_hand = sorted(
@@ -157,6 +163,55 @@ async def providers(session, declaration, dry):
     )
     if by_hand:
         print(f"sources and plugins that are not declared: {', '.join(by_hand)}")
+
+
+async def settings(session, declaration, dry):
+    """Settings of providers that exist and of players that have shown up,
+    kept equal to the declaration: which of Home Assistant's players Music
+    Assistant takes in, which of its own it passes on to Home Assistant."""
+    configs = {config["domain"]: config for config in await session.command("config/providers")}
+    for domain, wanted in declaration["provider_settings"].items():
+        if domain not in configs:
+            print(f"settings of {domain}: no such provider (yet), skipped")
+            continue
+        instance = configs[domain]["instance_id"]
+        current = (await session.command("config/providers/get", instance_id=instance))["values"]
+        changes = {
+            key: value
+            for key, value in wanted.items()
+            if current.get(key, {}).get("value") != value
+        }
+        for key, value in changes.items():
+            print(f"{domain}.{key}: {json.dumps(current.get(key, {}).get('value'))} -> {json.dumps(value)}")
+        if changes and not dry:
+            await session.command(
+                "config/providers/save",
+                provider_domain=domain,
+                values=changes,
+                instance_id=instance,
+            )
+
+    players = {
+        config["player_id"]: config
+        for config in await session.command("config/players", include_values=True)
+    }
+    for player, wanted in declaration["player_settings"].items():
+        if player not in players:
+            print(f"settings of player {player}: not there (yet), skipped")
+            continue
+        current = players[player].get("values", {})
+        changes = {
+            key: value
+            for key, value in wanted.items()
+            if (current.get(key, {}).get("value") if isinstance(current.get(key), dict) else current.get(key)) != value
+        }
+        for key, value in changes.items():
+            print(f"player {player}.{key}: -> {json.dumps(value)}")
+        if changes and not dry:
+            await session.command("config/players/save", player_id=player, values=changes)
+    undeclared = sorted(set(players) - set(declaration["player_settings"]))
+    if undeclared:
+        print(f"players without declared settings: {', '.join(undeclared)}")
 
 
 class HomeAssistant:
@@ -291,8 +346,10 @@ async def provision(declaration, dry):
         await session.wait_until_up()
         await session.login(declaration["admin"]["username"], password, dry)
         await core(session, declaration, dry)
-        await providers(session, declaration, dry)
+        # The link first: a provider may need the other side to be there
         await link(session, declaration, dry)
+        await providers(session, declaration, dry)
+        await settings(session, declaration, dry)
         failed = session.failed
     print("ma-provision: done" + (" (dry run, nothing changed)" if dry else ""))
     if failed:

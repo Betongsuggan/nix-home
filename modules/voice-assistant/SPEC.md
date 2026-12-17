@@ -32,7 +32,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | agent.name / model / tools / instructions | strings, list, lines | `Ollama Conversation` / `gemma4:12b` / Assist + fleet / four lines | The language model's conversation agent, applied by the declared setup |
 | languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
 | llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
-| nodes | attrs | `lib.voiceNodes` | Room nodes by name with their LAN `address`; let through to the vhost |
+| nodes | attrs | `lib.voiceNodes` | Room nodes by name: `address`, `mac`, optional `language` and `wakeWord`. Everything else about a node follows from this (see Adding a room node) |
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
 | speechRouter.wake | list of str | `[ ]` | Command that wakes the remote's host |
@@ -55,14 +55,36 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 
 ## Adding a room node
 
-A node is an ESPHome voice satellite on the home Wi-Fi, e.g. the Home Assistant Voice Preview Edition.
+A node is an ESPHome voice satellite on the home Wi-Fi, e.g. the Home Assistant Voice Preview Edition. Two steps are done by hand, because nothing else is possible; everything after them follows from one registry entry.
 
-1. Power it and give it the Wi-Fi: the Home Assistant phone app finds it over Bluetooth (Settings → Devices & services shows it as discovered), or `https://assistant.<domain>` in Chrome does the same
-2. Home Assistant then finds it on the network (mDNS, UDP 5353 is open on the LAN side) and offers the voice setup wizard: pick the assistant and a wake word. If it is not found, add the **ESPHome** integration by hand with the node's IP address
-3. On the router, make its address a DHCP reservation. Add it to the registry (`devices` in `lib/default.nix`: `type = "voice-node"`, `description`, `address`, `mac`) and rebuild this host. Until then the node hears and Home Assistant understands, but **the node stays silent**: it fetches the spoken answer from `https://assistant.<domain>`, and only registered node addresses (and the tailnet) are let through
-4. In the device's settings: a second wake word mapped to the other language's assistant
+By hand:
 
-How a node reaches Home Assistant: the LAN's resolver (`my.dns-filter`) answers `assistant.<domain>` with this host's LAN address, so the node gets the same name and certificate as everyone else; tailnet devices keep getting the tailnet address from MagicDNS.
+1. **Wi-Fi.** Power the node and give it the Wi-Fi from the Home Assistant phone app or `https://assistant.<domain>` in Chrome (over Bluetooth). With the stock firmware there is no other way in; a firmware built from this repo with the Wi-Fi credentials from the vault would remove the step and is the plan for when a custom wake word is added. Do **not** accept Home Assistant's "discovered device" offer: the declared setup adds the node
+2. **Address.** On the router, make its address a DHCP reservation. Until the router's configuration is in the repo this is a setting on the router
+
+Declared: add the node to the registry (`devices` in `lib/default.nix`):
+
+```nix
+kitchen = {
+  type = "voice-node";
+  description = "Kitchen voice node";
+  address = "192.168.50.x";
+  mac = "aa:bb:cc:dd:ee:ff";
+  # language = "sv";          # which assistant it uses; default: the preferred one
+  # wakeWord = "Okay Nabu";   # as the device offers it; default: left as it is
+};
+```
+
+A rebuild of this host then:
+
+- lets the node's address through to the vhost (it fetches what it should say from `https://assistant.<domain>`; the LAN's resolver, `my.dns-filter`, answers that name with this host's LAN address)
+- adds the node to Home Assistant (an ESPHome entry for its address, port 6053)
+- sets its assistant, and its wake word when one is named (`select.home_assistant_voice_<last six of the MAC>_assistant` / `_wake_word`; the Voice Preview Edition names itself after its MAC)
+- makes it a player in Music Assistant (`hass_players` takes in the node's media player) and hands that player back to Home Assistant (`expose_player_to_ha`), which is what `music.speakers` names
+
+What stays for the declaration afterwards: the node's name for music (`music.speakers."köket" = "<the Music Assistant player's entity in Home Assistant>"`), which is known once the player exists; `journalctl -u ha-provision -u ma-provision` shows what was found.
+
+**Waking the AI host at the wake word**: with `speechRouter.wake` set, an automation runs that command the moment any node starts listening, so the host of the language model is waking while the request is still being spoken.
 
 ## Music
 
@@ -87,7 +109,7 @@ Only providers listed in `music.providers` have their dependencies installed. Th
 - the sources and plugins in `music.provision.sources`, set up when there is none of that kind; an existing one is left alone
 - the link between the two (`linkHomeAssistant`), in both directions and only where it is missing: Music Assistant's Home Assistant plugin, with a long-lived Home Assistant token made for it, and Home Assistant's Music Assistant integration, with a Music Assistant token made for it (that integration asks for a token when no browser is there to log in with). It logs in to Home Assistant as the owner of `my.home-automation.provision`. A Music Assistant token expires after a year; Home Assistant then asks to log in again
 
-It reports sources and plugins that exist without being declared. Not covered: YouTube Music (its login is a cookie pasted by hand, and it expires), per-player settings, and the library, favourites and playlists, which are data and in the backup. The settings file itself cannot be written from Nix: its secrets are encrypted with a key in the state directory.
+It reports sources and plugins that exist without being declared. It also keeps the room nodes as its players (which Home Assistant players it takes in, and that each is handed back to Home Assistant). Not covered: YouTube Music (its login is a cookie pasted by hand, and it expires), and the library, favourites and playlists, which are data and in the backup. The settings file itself cannot be written from Nix: its secrets are encrypted with a key in the state directory.
 
 ### Playing by voice
 
@@ -139,4 +161,4 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 
 ## Not here yet
 
-- Waking desktop already at the wake word (needs a room node; today the first request wakes it)
+- Node firmware built from this repo (Wi-Fi from the vault, a custom wake word)
