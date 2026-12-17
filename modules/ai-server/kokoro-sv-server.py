@@ -50,6 +50,25 @@ NOTCHES = [iirnotch(hz, Q=35, fs=RATE) for hz in (2400, 4800, 7200, 9600)]
 MAX_SYMBOLS = 480
 
 CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
+# Written short, said in full. These are replaced before the text is cut
+# into sentences as well: "kl. 10" must not end one
+ABBREVIATIONS = [
+    (re.compile(r"\bkl\.?\s*(?=\d)", re.IGNORECASE), "klockan "),
+    (re.compile(r"\bt\.\s?ex\.", re.IGNORECASE), "till exempel"),
+    (re.compile(r"\bbl\.\s?a\.", re.IGNORECASE), "bland annat"),
+    (re.compile(r"\bo\.\s?s\.\s?v\.", re.IGNORECASE), "och så vidare"),
+    (re.compile(r"\bosv\.", re.IGNORECASE), "och så vidare"),
+    (re.compile(r"\bca\.?\s*(?=\d)", re.IGNORECASE), "cirka "),
+    # A list written for the eye: its dashes and numbering
+    # (first after a colon or at the start, then the items that follow)
+    (re.compile(r"(^|:)\s*(?:[-–•*]|\d+[.)])\s+(?=\S)"), r"\1 "),
+    (re.compile(r"\s*\n\s*(?:[-–•*]|\d+[.)])\s+(?=\S)"), ", "),
+    # From one time to another, and from one number to another
+    (re.compile(r"(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})"), r"\1 till \2"),
+    # (not a telephone number: those start with a zero and go on)
+    (re.compile(r"(?<![\d-])([1-9]\d{0,3})\s*[–-]\s*(\d{1,4})(?![\d-]|\s\d{2})"), r"\1 till \2"),
+    (re.compile(r"(?<![\w.,])[-−](?=\d)"), "minus "),
+]
 SPOKEN = [
     (re.compile(r"\s*°\s*C\b"), " grader"),
     (re.compile(r"\s*°"), " grader"),
@@ -65,6 +84,12 @@ def swedish(number):
     return num2words(number, lang="sv")
 
 
+def unabbreviated(text):
+    for pattern, replacement in ABBREVIATIONS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def spoken(text):
     """The text as it is said. Plain numbers are spelled out further on, by
     the pronunciation model's own front end; a time of day is not a number
@@ -78,7 +103,7 @@ def spoken(text):
             return f"{swedish(hour)} noll {swedish(minute)}"
         return f"{swedish(hour)} {swedish(minute)}"
 
-    text = CLOCK.sub(clock, text)
+    text = CLOCK.sub(clock, unabbreviated(text))
     for pattern, replacement in SPOKEN:
         text = pattern.sub(replacement, text)
     return " ".join(text.split())
@@ -182,7 +207,7 @@ class Handler(AsyncEventHandler):
                     # Sent along with a stream for servers that cannot stream
                     return True
                 sentences = SentenceBoundaryDetector()
-                parts = list(sentences.add_chunk(Synthesize.from_event(event).text))
+                parts = list(sentences.add_chunk(unabbreviated(Synthesize.from_event(event).text)))
                 last = sentences.finish()
                 if last:
                     parts.append(last)
@@ -197,7 +222,11 @@ class Handler(AsyncEventHandler):
                 self.streaming = True
                 self.sentences = SentenceBoundaryDetector()
             elif SynthesizeChunk.is_type(event.type):
-                for sentence in self.sentences.add_chunk(SynthesizeChunk.from_event(event).text):
+                # A piece at a time: an abbreviation cut in two by the
+                # stream is not caught here, only in `spoken`
+                for sentence in self.sentences.add_chunk(
+                    unabbreviated(SynthesizeChunk.from_event(event).text)
+                ):
                     await self.say(sentence)
             elif SynthesizeStop.is_type(event.type):
                 last = self.sentences.finish()
