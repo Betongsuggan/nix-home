@@ -238,6 +238,15 @@ let
       mac = "f8:b3:b7:91:f2:bb";
     };
 
+    # Home Assistant Voice Preview Edition (modules/voice-assistant, "Adding
+    # a room node")
+    kitchen = {
+      type = "voice-node";
+      description = "Kitchen voice node";
+      address = "192.168.50.220";
+      mac = "20:f8:3b:09:6c:c1";
+    };
+
     # Shelly Plug S Gen3 smart plugs on the home LAN (modules/shelly-plug).
     # Addresses are DHCP reservations on the router, keyed by `mac`; the
     # plugs have no device password. `description` is written to the plug
