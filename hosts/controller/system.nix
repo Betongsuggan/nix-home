@@ -444,6 +444,15 @@ in
         "todo.shopping_list"
         "todo.tasks"
         "todo.deck_inbox"
+        # Read-only facts: the forecast, the electricity price, and how the
+        # printer is doing. Only the printer's sensors: its buttons (pause,
+        # cancel) stay out of the assistant's reach
+        "weather.smhi_*"
+        "sensor.nord_pool_*_current_price"
+        "sensor.nord_pool_*_next_price"
+        "sensor.nord_pool_*_lowest_price"
+        "sensor.nord_pool_*_highest_price"
+        "sensor.prusa_core_one*"
         "media_player.web_chrome_on_linux"
       ];
       # The plug this host is powered through, should it ever be added

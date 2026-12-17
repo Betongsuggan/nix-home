@@ -522,6 +522,25 @@ async def exposure(session, declaration, dry):
     print(f"exposed to the assistant: {', '.join(sorted(final)) or 'nothing'}")
     if by_hand:
         print(f"exposed but not declared: {', '.join(by_hand)}")
+    # What the declared integrations brought that the assistant cannot see:
+    # nothing is exposed by itself, so this is the list to choose from
+    registry = await session.command("config/entity_registry/list")
+    stored = stored_entries(declaration)
+    for wanted in declaration["entries"]:
+        entry = find_entry(stored, wanted)
+        if entry is None:
+            continue
+        hidden = sorted(
+            item["entity_id"]
+            for item in registry
+            if item.get("config_entry_id") == entry["entry_id"]
+            and item["entity_id"] not in final
+            and not item.get("disabled_by")
+            and item["entity_id"].split(".")[0] not in ("stt", "tts", "conversation", "ai_task")
+            and not matches(item["entity_id"], declaration["never_exposed"])
+        )
+        if hidden:
+            print(f"not exposed, of {entry['domain']} ({entry['title']}): {', '.join(hidden)}")
 
 
 async def aliases(session, declaration, dry):
