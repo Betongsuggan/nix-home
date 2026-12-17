@@ -54,7 +54,10 @@
   # the area id and bridge address are plain config. Setup:
   # modules/hue-sync/SPEC.md.
   my.hue-sync = {
-    enable = true;
+    # Off since 2026-12-17: the bridge is out of order, and HyperHDR kept
+    # capturing the screen for nobody (a steady 5 % of a core on a host that
+    # is now awake most of the day). Back to true when the lamps are
+    enable = false;
     bridge = {
       address = "192.168.50.164"; # bridge ecb5fa17771a (ecb5fa17771a.local)
       appKeyFile = "/run/secrets/hue-app-key";
