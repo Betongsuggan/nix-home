@@ -411,9 +411,11 @@ let
           domain = "hass_players";
           values.players = nodePlayers;
         };
-      provider_settings = optionalAttrs (cfg.music.provision.linkHomeAssistant && cfg.nodes != { }) {
-        hass_players.players = nodePlayers;
-      };
+      provider_settings =
+        optionalAttrs (cfg.music.provision.linkHomeAssistant && cfg.nodes != { }) {
+          hass_players.players = nodePlayers;
+        }
+        // cfg.music.provision.providerSettings;
       # ... and hands each back to Home Assistant as a player of its own,
       # which is what the play tool plays on
       player_settings =
@@ -685,6 +687,17 @@ in
             runs is a player of Music Assistant until the next one; the
             assistant never reaches it, since what it may use is a list of
             its own.
+          '';
+        };
+
+        providerSettings = mkOption {
+          type = types.attrsOf (types.attrsOf types.anything);
+          default = { };
+          example = literalExpression ''{ heos.ip_address = "192.168.50.231"; }'';
+          description = ''
+            Settings of providers by domain, kept equal to this after every
+            run (`ma-provision`), as the provider names them. E.g. the
+            address of a HEOS speaker, for when mDNS does not find it.
           '';
         };
 

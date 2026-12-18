@@ -526,6 +526,11 @@ in
       provider = "heos";
       id = "1397115356";
     };
+    # The HEOS provider is not found by mDNS here (it loaded and saw no
+    # speaker, 2026-12-18), so it connects to the Denon by its reserved
+    # address
+    music.provision.providerSettings.heos.ip_address =
+      inputs.self.lib.devices.kitchen-speaker.address;
     music.radioStations = [
       "P1"
       "P2"

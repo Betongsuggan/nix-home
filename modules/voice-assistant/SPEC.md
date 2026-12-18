@@ -46,6 +46,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named and the request does not come from a node that has a `speaker` |
 | music.players | attrs (`provider`, `id`, `settings`) | `{ }` | Speakers Music Assistant finds on the network by itself (Google Cast, ...), by a name of your choosing: `provider` (built in and set up), `id` (what it knows the device by; for Cast the Cast UUID), `settings` (default: handed on to Home Assistant). See Adding a Cast speaker |
 | music.provision.onlyDeclared | list of string | the providers of `music.players` | Providers of which only declared players stay switched on |
+| music.provision.providerSettings | attrs of attrs | `{ }` | Settings of providers by domain, kept as declared (e.g. `heos.ip_address` when mDNS does not find the speaker) |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
@@ -197,7 +198,7 @@ my.voice-assistant.music.players.soundbaren = {
 
 ## Adding a HEOS speaker (Denon, Marantz)
 
-The same as a Cast speaker, with `provider = "heos"` and the HEOS player id as `id`. The `heos` provider finds the speakers by mDNS, and needs no HEOS account:
+The same as a Cast speaker, with `provider = "heos"` and the HEOS player id as `id`. The `heos` provider needs no HEOS account. It is meant to find the speakers by mDNS, but on controller it did not (2026-12-18); it is then given one speaker's address, `music.provision.providerSettings.heos.ip_address`, and finds the others in the same HEOS system from there:
 
 ```nix
 my.voice-assistant.music.players.koket = {
