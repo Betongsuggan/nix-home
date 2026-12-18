@@ -332,10 +332,17 @@ let
         external_url = "https://${cfg.music.domain}";
       };
       providers =
-        map (domain: {
-          inherit domain;
-          values = { };
-        }) cfg.music.provision.sources
+        map
+          (domain: {
+            inherit domain;
+            values = { };
+          })
+          (
+            cfg.music.provision.sources
+            # The kinds of the declared players (Google Cast, ...): found on
+            # the network by themselves once the provider is there
+            ++ unique (mapAttrsToList (_: player: player.provider) cfg.music.players)
+          )
         # The room nodes as Music Assistant's players: it takes them in
         # from Home Assistant by entity
         ++ optional (cfg.music.provision.linkHomeAssistant && cfg.nodes != { }) {
@@ -347,9 +354,11 @@ let
       };
       # ... and hands each back to Home Assistant as a player of its own,
       # which is what the play tool plays on
-      player_settings = listToAttrs (
-        map (player: nameValuePair player { expose_player_to_ha = true; }) nodePlayers
-      );
+      player_settings =
+        listToAttrs (map (player: nameValuePair player { expose_player_to_ha = true; }) nodePlayers)
+        // mapAttrs' (_: player: nameValuePair player.id player.settings) cfg.music.players;
+      # Of these kinds, only what is declared stays a player
+      only_declared = cfg.music.provision.onlyDeclared;
     }
   );
 
@@ -524,6 +533,42 @@ in
         description = "Media player entity used when a request names no speaker.";
       };
 
+      players = mkOption {
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              provider = mkOption {
+                type = types.str;
+                example = "chromecast";
+                description = "The kind of player, as Music Assistant names the provider that finds it. It is built in and set up, and its other players are switched off (`provision.onlyDeclared`).";
+              };
+              id = mkOption {
+                type = types.str;
+                example = "8297455f-4b6e-3479-56aa-bbc156d7735d";
+                description = "What Music Assistant knows the device by: for Google Cast its Cast UUID (`ssdp_udn` in `http://<address>:8008/setup/eureka_info`). A device that is not Google's own is shown as a player with an id made up on the spot; it is found by this one.";
+              };
+              settings = mkOption {
+                type = types.attrsOf types.anything;
+                default = {
+                  expose_player_to_ha = true;
+                };
+                description = "Settings kept on the player. A setting of the device's own kind, on a player that only wraps it, is written `<id>||protocol||<key>`.";
+              };
+            };
+          }
+        );
+        default = { };
+        description = ''
+          Speakers that Music Assistant finds on the network by itself
+          (Google Cast, ...), by a name of your choosing. Such a provider has
+          no list of what it may take in: every device of its kind becomes a
+          player. Declaring one here builds the provider in, sets it up, keeps
+          the player's settings and switches every other player of that kind
+          off. The entity it gets in Home Assistant is known once it has
+          appeared; that is what `speakers` names.
+        '';
+      };
+
       radioStations = mkOption {
         type = types.listOf types.str;
         default = [ ];
@@ -557,6 +602,20 @@ in
           default = config.sops.secrets."music-assistant-admin-password".path;
           defaultText = literalExpression ''config.sops.secrets."music-assistant-admin-password".path'';
           description = "File with the admin's password. By default from the vault: `services/music-assistant/admin-password` in the host's secrets file.";
+        };
+
+        onlyDeclared = mkOption {
+          type = types.listOf types.str;
+          default = unique (mapAttrsToList (_: player: player.provider) cfg.music.players);
+          defaultText = literalExpression "the providers of `music.players`";
+          description = ''
+            Providers of which only the declared players (`music.players`,
+            the room nodes) stay switched on: any other player of theirs is
+            switched off when it is seen. A device that turns up between two
+            runs is a player of Music Assistant until the next one; the
+            assistant never reaches it, since what it may use is a list of
+            its own.
+          '';
         };
 
         sources = mkOption {
@@ -1456,7 +1515,7 @@ in
       # Its own pin (flake input nixpkgs-music); 26.05's 2.8 does not build
       # either (the tests of its dependency gql fail)
       package = pkgs.musicPkgs.music-assistant;
-      inherit (cfg.music) providers;
+      providers = unique (cfg.music.providers ++ mapAttrsToList (_: player: player.provider) cfg.music.players);
     };
 
     virtualisation.oci-containers = mkIf (cfg.music.enable && cfg.music.poTokenServer.enable) {

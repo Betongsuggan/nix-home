@@ -238,6 +238,17 @@ let
       mac = "f8:b3:b7:91:f2:bb";
     };
 
+    # Sony soundbar under the TV: Google Cast (it reports model "C4A", Cast
+    # build 1.36), a speaker of Music Assistant (my.voice-assistant.music.players
+    # on controller, by its Cast UUID). Found by mDNS, so nothing depends on
+    # the address
+    soundbar = {
+      type = "media";
+      description = "Sony soundbar";
+      address = "192.168.50.230";
+      mac = "cc:98:8b:43:e0:08";
+    };
+
     # Home Assistant Voice Preview Edition (modules/voice-assistant, "Adding
     # a room node")
     kitchen = {

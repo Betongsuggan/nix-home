@@ -510,6 +510,14 @@ in
     # media player, which is the same name without the _2)
     music.speakers."köket" = "media_player.home_assistant_voice_096cc1_media_player_2";
     music.defaultSpeaker = "media_player.web_chrome_on_linux";
+    # The soundbar under the TV, over Google Cast (found by its Cast UUID;
+    # registry: devices.soundbar). Declaring it switches the other Cast
+    # devices Music Assistant finds off as players: the TV and a Chromecast.
+    # Its name for the assistant follows once its entity is known
+    music.players.soundbaren = {
+      provider = "chromecast";
+      id = "8297455f-4b6e-3479-56aa-bbc156d7735d";
+    };
     music.radioStations = [
       "P1"
       "P2"

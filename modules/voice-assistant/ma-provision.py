@@ -13,6 +13,7 @@ DECLARATION.json:
     providers: [ { domain, values: { key: value } } ],
     provider_settings: { domain: { key: value } },
     player_settings: { player_id: { key: value } },
+    only_declared: [ provider domain ],
     public_url: Music Assistant's address as others reach it,
     home_assistant: null | { url, public_url, username, password_file } }
 
@@ -21,6 +22,20 @@ source or a plugin) is set up when there is none of its kind, by answering
 its setup dialogue with `values`; an existing one is left alone. A value
 `{"secret": name}` is read from that secret's file. On an instance without
 users the admin is created first.
+
+A player is declared by an id Music Assistant knows the device by. A device
+that is not its maker's own kind (a soundbar with Google Cast) is shown as
+a player that only wraps it, under an id made up on the spot: it is found
+by the device's id among the wrapper's settings, which are named
+`<device id>||protocol||<key>`. `enabled` and `name` are the player's own
+fields; the rest are its settings, and one it does not offer is reported,
+not saved.
+
+A provider that finds its players on the network takes in every device of
+its kind. For the providers in `only_declared`, every player that is not
+declared is switched off (which also takes it away from Home Assistant).
+That can only be done once a device has been seen: until the next run it
+is a player.
 
 With `home_assistant`, the two are linked when they are not: Music
 Assistant's Home Assistant plugin and Home Assistant's Music Assistant
@@ -38,6 +53,11 @@ import aiohttp
 START_TIMEOUT = 300
 # What Music Assistant sets up by itself and nobody declares
 BUILT_IN = {"builtin", "radio_playlist", "recommendations", "sendspin_source"}
+# A player's own fields, next to its settings
+PLAYER_FIELDS = {"enabled", "name"}
+# How long a declared player is waited for: a device is found within
+# seconds of its provider starting, and wrapped a quarter of a minute later
+PLAYER_WAIT = 60
 
 
 class Session:
@@ -191,25 +211,85 @@ async def settings(session, declaration, dry):
                 instance_id=instance,
             )
 
-    players = {
-        config["player_id"]: config
-        for config in await session.command("config/players", include_values=True)
-    }
-    for player, wanted in declaration["player_settings"].items():
-        if player not in players:
-            print(f"settings of player {player}: not there (yet), skipped")
-            continue
-        current = players[player].get("values", {})
-        changes = {
-            key: value
-            for key, value in wanted.items()
-            if (current.get(key, {}).get("value") if isinstance(current.get(key), dict) else current.get(key)) != value
+    async def configs():
+        return {
+            config["player_id"]: config
+            for config in await session.command("config/players", include_values=True)
         }
-        for key, value in changes.items():
-            print(f"player {player}.{key}: -> {json.dumps(value)}")
+
+    def find(players, declared):
+        """The player declared by that id: itself, or the one wrapping it."""
+        if declared in players:
+            return players[declared]
+        for config in players.values():
+            if any(key.startswith(f"{declared}||protocol||") for key in config.get("values", {})):
+                return config
+        return None
+
+    players = await configs()
+    deadline = asyncio.get_running_loop().time() + PLAYER_WAIT
+    while (
+        any(find(players, declared) is None for declared in declaration["player_settings"])
+        and asyncio.get_running_loop().time() < deadline
+    ):
+        await asyncio.sleep(5)
+        players = await configs()
+
+    declared_players = set()
+    for declared, wanted in declaration["player_settings"].items():
+        config = find(players, declared)
+        if config is None:
+            print(f"settings of player {declared}: not there (yet), skipped")
+            continue
+        player = config["player_id"]
+        declared_players.add(player)
+        label = declared if player == declared else f"{declared} (as {player})"
+        values = config.get("values", {})
+        changes = {}
+        for key, value in wanted.items():
+            if key in PLAYER_FIELDS:
+                current = config.get(key)
+            elif key not in values:
+                print(f"player {label}.{key}: not offered (yet), skipped")
+                continue
+            else:
+                current = values[key].get("value") if isinstance(values[key], dict) else values[key]
+            if current != value:
+                print(f"player {label}.{key}: {json.dumps(current)} -> {json.dumps(value)}")
+                changes[key] = value
         if changes and not dry:
             await session.command("config/players/save", player_id=player, values=changes)
-    undeclared = sorted(set(players) - set(declaration["player_settings"]))
+
+    # Of the providers that take in whatever they find, only what is
+    # declared stays a player
+    only = declaration.get("only_declared", [])
+    if only:
+        declared_ids = set(declaration["player_settings"]) | declared_players
+        for player in await session.command("players/all"):
+            kinds = {str(player.get("provider", "")).split("--")[0]} | {
+                output.get("protocol_domain") for output in player.get("output_protocols") or []
+            }
+            ids = {player["player_id"]} | {
+                output.get("output_protocol_id") for output in player.get("output_protocols") or []
+            }
+            if not kinds & set(only) or ids & declared_ids:
+                continue
+            if players.get(player["player_id"], {}).get("enabled") is False:
+                continue
+            print(f"player not declared, switched off: {player.get('name')} ({player['player_id']}, {', '.join(sorted(k for k in kinds & set(only)))})")
+            if not dry:
+                await session.command(
+                    "config/players/save", player_id=player["player_id"], values={"enabled": False}
+                )
+            declared_players.add(player["player_id"])
+
+    undeclared = sorted(
+        player
+        for player, config in players.items()
+        if player not in declared_players
+        and player not in declaration["player_settings"]
+        and config.get("enabled") is not False
+    )
     if undeclared:
         print(f"players without declared settings: {', '.join(undeclared)}")
 

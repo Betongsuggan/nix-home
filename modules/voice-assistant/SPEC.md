@@ -44,6 +44,8 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | sso.clientId | string | `home-assistant` | Kanidm client id; a public client (PKCE), no secret in the vault |
 | sso.adminGroup / sso.admins | string / list | `homeassistant_admins` / the operator | Who is a Home Assistant administrator; every other Kanidm person who logs in becomes a regular user |
 | music.speakers / defaultSpeaker | attrs / string | `{ }` / null | Said name → Music Assistant media player entity; the one used when none is named and the request does not come from a node that has a `speaker` |
+| music.players | attrs (`provider`, `id`, `settings`) | `{ }` | Speakers Music Assistant finds on the network by itself (Google Cast, ...), by a name of your choosing: `provider` (built in and set up), `id` (what it knows the device by; for Cast the Cast UUID), `settings` (default: handed on to Home Assistant). See Adding a Cast speaker |
+| music.provision.onlyDeclared | list of string | the providers of `music.players` | Providers of which only declared players stay switched on |
 | music.radioStations | list of str | `[ ]` | Station names told to the language model, so "play Bandit Rock" becomes a radio request |
 | music.defaultMix | null or string | null | Playlist (name or URI) for "play some music" |
 | music.playCheck.enable / user / board / stack / label / track | bool / string / … | off / - / `nix-home` / `To do` / `health` / a known track | Daily YouTube Music play check with a Deck card on failure; `user` needs `my.deck` |
@@ -174,6 +176,24 @@ Home Assistant has no OIDC login of its own; `auth_oidc` (hass-oidc-auth, from n
 - A public client: PKCE instead of a client secret, so nothing goes into the vault
 - Tokens are ES256 (Kanidm's default), set explicitly because the integration assumes RS256
 - It is a community integration: after a Home Assistant upgrade the SSO button may be broken until the integration follows. The local owner login keeps working; `sso.enable = false` removes the integration
+
+## Adding a Cast speaker
+
+A soundbar, a speaker or a TV with Google Cast is found by Music Assistant on the network once its `chromecast` provider is there. That provider has no list of what it may take in: **every** Cast device it sees becomes a player. So a Cast speaker is declared, and declaring one switches the others off:
+
+```nix
+my.voice-assistant.music.players.soundbaren = {
+  provider = "chromecast";
+  id = "8297455f-4b6e-3479-56aa-bbc156d7735d";   # ssdp_udn in http://<address>:8008/setup/eureka_info
+};
+```
+
+- `ma-provision` sets the provider up, waits up to a minute for the device to appear, keeps its settings, and switches every other player of that provider off (`provision.onlyDeclared`; a switched-off player also disappears from Home Assistant). The log says which: `player not declared, switched off: …`
+- A Cast device that is not Google's own (this soundbar) is shown as a player that only wraps it, under an id Music Assistant makes up (`up…`). It is found by the Cast id among the wrapper's settings, which are named `<cast id>||protocol||<key>`; a Cast-specific setting is declared under that name (`settings."<cast id>||protocol||use_mass_app" = false` falls back to the default Cast receiver if the device refuses Music Assistant's own)
+- What stays for the declaration afterwards, as with a room node: the entity Home Assistant gets for it (Developer tools → States), for `music.speakers."<name>"`, and the host's exposure list and aliases
+- **The window**: a Cast device that turns up between two runs is a player of Music Assistant until the next run (every start of Music Assistant, every rebuild that changes the declaration). The assistant never reaches it, since what it may use is a list of its own
+- Playing in sync with a room node is not possible over plain Cast. Music Assistant can start a Sendspin receiver on a Cast device (`spb_<mac>||protocol||enabled`, experimental, and not every Cast firmware runs it); the node already speaks Sendspin. Not set up yet
+- Do not start a second Music Assistant on the home LAN for a test: its Sendspin server finds the room nodes and connects to them (seen 2026-12-18 with a scratch instance on a laptop)
 
 ## Voices
 
