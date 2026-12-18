@@ -518,6 +518,14 @@ in
       provider = "chromecast";
       id = "8297455f-4b6e-3479-56aa-bbc156d7735d";
     };
+    # The Denon Home 150 in the kitchen, over HEOS (by its HEOS player id,
+    # `heos://player/get_players` on port 1255; registry:
+    # devices.kitchen-speaker). Music for the kitchen goes here once
+    # "köket" names its entity; the node keeps its own speaker for replies
+    music.players.koket = {
+      provider = "heos";
+      id = "1397115356";
+    };
     music.radioStations = [
       "P1"
       "P2"

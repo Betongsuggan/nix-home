@@ -249,6 +249,18 @@ let
       mac = "cc:98:8b:43:e0:08";
     };
 
+    # Denon Home 150 in the kitchen: the kitchen's speaker for music, over
+    # HEOS (my.voice-assistant.music.players on controller, by its HEOS
+    # player id); the node next to it keeps its own speaker for replies.
+    # On the Wi-Fi by WPS, no HEOS account. Found by mDNS, so nothing
+    # depends on the address
+    kitchen-speaker = {
+      type = "media";
+      description = "Denon Home 150 (kitchen)";
+      address = "192.168.50.231";
+      mac = "8c:a9:6f:1d:84:c8";
+    };
+
     # Home Assistant Voice Preview Edition (modules/voice-assistant, "Adding
     # a room node")
     kitchen = {

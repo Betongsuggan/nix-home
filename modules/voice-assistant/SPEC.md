@@ -195,6 +195,21 @@ my.voice-assistant.music.players.soundbaren = {
 - Playing in sync with a room node is not possible over plain Cast. Music Assistant can start a Sendspin receiver on a Cast device (`spb_<mac>||protocol||enabled`, experimental, and not every Cast firmware runs it); the node already speaks Sendspin. Not set up yet
 - Do not start a second Music Assistant on the home LAN for a test: its Sendspin server finds the room nodes and connects to them (seen 2026-12-18 with a scratch instance on a laptop)
 
+## Adding a HEOS speaker (Denon, Marantz)
+
+The same as a Cast speaker, with `provider = "heos"` and the HEOS player id as `id`. The `heos` provider finds the speakers by mDNS, and needs no HEOS account:
+
+```nix
+my.voice-assistant.music.players.koket = {
+  provider = "heos";
+  id = "1397115356";   # pid in: printf 'heos://player/get_players\r\n' | nc <address> 1255
+};
+```
+
+- **Onto the Wi-Fi** without the HEOS app (it wants an account): the speaker's WPS button with the router's. The one manual step, since a speaker's Wi-Fi cannot be declared. Then a DHCP reservation on the router (registry: `devices.<name>`)
+- **As a room's speaker**: `music.speakers."<the room's name>"` names the speaker's entity, and the node there keeps `speaker = "<the room's name>"`. Music asked for at that node then plays on the speaker, and replies stay on the node's own speaker (unplug an aux cable from the node to the speaker, or the replies play there too)
+- **Ducking**: for each node whose `speaker` is not the node itself, the module declares `music_duck_<node>`. While the node listens and answers, its speaker is turned down to 30 % of its level if music is playing. When the node is idle again, the level is put back. A volume command given meanwhile is kept, added as a step to the level from before
+
 ## Voices
 
 Each language has a Piper voice on this host, which always answers. Piper's Swedish voices (Lisa, Alma, NST) share one weakness: the words are turned into sounds by espeak's rules, and some come out wrong. With `ttsRouter.remotes.<language>` a router (`tts-router-<language>`) takes the language's port, Piper moves ten ports up, and each request goes to the remote service when it answers within 0.4 s, to Piper otherwise (a remote that did not answer is not asked again for 20 s). For Swedish the remote is Klara on the AI host (`my.ai-server.swedishVoice`).

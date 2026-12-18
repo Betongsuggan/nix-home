@@ -193,6 +193,68 @@ let
   nodeSpeakers = mapAttrs' (
     _: node: nameValuePair (nodeEntities node).satellite cfg.music.speakers.${node.speaker}
   ) (filterAttrs (_: node: node ? speaker && cfg.music.speakers ? ${node.speaker}) cfg.nodes);
+  # A node whose music plays on a speaker of its own (the Denon in the
+  # kitchen) and not on itself: while it listens and answers, that speaker
+  # is turned down so the reply on the node is heard, and back up after.
+  # The node ducks its own player by itself, so that case is left out. A
+  # volume command given in between is kept: the step it made is added to
+  # the level from before
+  musicDucking = mapAttrs' (
+    name: node:
+    let
+      inherit (nodeEntities node) satellite;
+      speaker = cfg.music.speakers.${node.speaker};
+      level = "(state_attr(${builtins.toJSON speaker}, 'volume_level') | float(0))";
+    in
+    nameValuePair "music_duck_${name}" {
+      alias = "Musik: sänk ${node.speaker} medan ${name} svarar";
+      mode = "single";
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = satellite;
+          from = "idle";
+        }
+      ];
+      conditions = [
+        {
+          condition = "state";
+          entity_id = speaker;
+          state = "playing";
+        }
+      ];
+      actions = [
+        {
+          variables = {
+            before = "{{ ${level} }}";
+            ducked = "{{ (${level} * 0.3) | round(2) }}";
+          };
+        }
+        {
+          action = "media_player.volume_set";
+          target.entity_id = speaker;
+          data.volume_level = "{{ ducked }}";
+        }
+        {
+          wait_template = "{{ is_state(${builtins.toJSON satellite}, 'idle') }}";
+          timeout.minutes = 2;
+          continue_on_timeout = true;
+        }
+        {
+          action = "media_player.volume_set";
+          target.entity_id = speaker;
+          data.volume_level = "{{ [[before + ${level} - ducked, 1] | min, 0] | max }}";
+        }
+      ];
+    }
+  ) (
+    filterAttrs (
+      _: node:
+      node ? speaker
+      && cfg.music.speakers ? ${node.speaker}
+      && !(hasPrefix (nodeEntities node).player cfg.music.speakers.${node.speaker})
+    ) cfg.nodes
+  );
   # The speaker of the node that is asking (its satellite is busy with this
   # very request), as a Jinja expression; none when no node is
   askingSpeaker = ''${builtins.toJSON nodeSpeakers}.get(${builtins.toJSON (attrNames nodeSpeakers)} | select("is_state", "processing") | first | default(""))'';
@@ -1235,6 +1297,7 @@ in
 
     my.home-automation.automations = mkMerge [
       (mkIf (cfg.music.enable && cfg.music.speakers != { }) musicControl)
+      (mkIf cfg.music.enable musicDucking)
       # "Vem är jag?": answered from what the speech router heard, with no
       # language model, so it also shows whether recognition works
       (mkIf (cfg.speechRouter.enable && cfg.speechRouter.speakers.enable) {
