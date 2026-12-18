@@ -50,6 +50,16 @@ in
         hardware.enableAllFirmware = mkDefault true;
         services.fwupd.enable = mkDefault true;
 
+        # GPU drivers back buffers with 2 MB blocks of unmovable pages. Left
+        # to the default allocator those pages end up scattered over all of
+        # RAM within days; compaction can't move them, so every buffer
+        # allocation compacts and wakes kswapd in vain (bits 2026-12-18:
+        # kswapd at 60 % CPU, ~80k TLB shootdowns/s, the compositor stalling
+        # with 19 GiB free). defrag_mode keeps unmovable allocations packed
+        # into their own pageblocks; it only prevents fragmentation, so it
+        # must be on from boot
+        boot.kernel.sysctl."vm.defrag_mode" = mkDefault 1;
+
         my = {
           audio.enable = mkDefault true;
           bluetooth.enable = mkDefault true;
