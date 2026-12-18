@@ -32,7 +32,7 @@ Steps 2-4 are stored in Home Assistant's own state (`/var/lib/hass`), not in thi
 | agent.name / model / think / tools / instructions | strings, bool, list, lines | `Ollama Conversation` / `gemma4:12b` / false / Assist + fleet / a few lines | The language model's conversation agent, applied by the declared setup |
 | languages.<l>.assistant / ttsLanguage | strings | `Svenska`, `sv_SE` / `English`, `en_US` | The assistant's name and the voice's language |
 | llmUrl | null or string | null | The Ollama server as Home Assistant reaches it; declared as an entry when `my.home-automation.provision` is on |
-| nodes | attrs | `lib.voiceNodes` | Room nodes by name: `address`, `mac`, optional `language` and `wakeWord`. Everything else about a node follows from this (see Adding a room node) |
+| nodes | attrs | `lib.voiceNodes` | Room nodes by name: `address`, `mac`, optional `language` and `wakeWord` (overrides its language's). Everything else about a node follows from this (see Adding a room node) |
 | speechRouter.enable | bool | false | Put the speech router in front of each language's speech-to-text |
 | speechRouter.remote | string | | Inference URL of the remote `whisper-server` (`my.ai-server.gpuStt` on the machine with the graphics card) |
 | speechRouter.remotes | attrs of string | `{ }` | Per language, another inference URL than `remote`: a `whisper-server` with that language's own model (`my.ai-server.gpuStt.languages`) |
@@ -77,7 +77,7 @@ kitchen = {
   address = "192.168.50.x";
   mac = "aa:bb:cc:dd:ee:ff";
   # language = "sv";          # which assistant it uses; default: the preferred one
-  # wakeWord = "Okay Nabu";   # as the device offers it; default: left as it is
+  # wakeWord = "Okay Nabu";   # as the device offers it; default: its language's (languages.<code>.wakeWord)
 };
 ```
 
@@ -85,7 +85,7 @@ A rebuild of this host then:
 
 - lets the node's address through to the vhost (it fetches what it should say from `https://assistant.<domain>`; the LAN's resolver, `my.dns-filter`, answers that name with this host's LAN address)
 - adds the node to Home Assistant (an ESPHome entry for its address, port 6053)
-- sets its assistant, and its wake word when one is named (`select.home_assistant_voice_<last six of the MAC>_assistant` / `_wake_word`; the Voice Preview Edition names itself after its MAC)
+- sets its two wake words and the assistant each calls (`select.home_assistant_voice_<last six of the MAC>_assistant` / `_wake_word`, and `_assistant_2` / `_wake_word_2`; the Voice Preview Edition names itself after its MAC): the first slot is the node's own language, the second the next language with a wake word. By default "Hey Jarvis" calls the Swedish assistant and "Hey Mycroft" the English one (`languages.<code>.wakeWord`)
 - makes it a player in Music Assistant (`hass_players` takes in the node's media player) and hands that player back to Home Assistant (`expose_player_to_ha`), which is what `music.speakers` names
 
 What stays for the declaration afterwards: the node's name for music (`music.speakers."köket" = "<the Music Assistant player's entity in Home Assistant>"`), which is known once the player exists (Developer tools → States shows it), and `speaker = "köket"` on the node in the registry. With that, a request to play that names no speaker plays on the node that was asked: the play tool takes the speaker of the node whose satellite is busy with the request, and `defaultSpeaker` only when none is (the chat in a browser).
@@ -222,7 +222,7 @@ Each language has a Piper voice on this host, which always answers. Piper's Swed
 ## Notes
 
 - **Speech models** (measured on controller, Intel N250, 2026-12-16, clips of 3-5 s): Whisper `base` and KB-Whisper `base` answer in about 2 s, the `small` ones in about 9 s. Swedish uses `KBLab/kb-whisper-base` (the National Library's fine-tune), which got test sentences nearly right where stock `base` did not; English uses stock `base`. Greedy decoding (`beamSize = 1`). Models and voices are downloaded on first start into `/var/lib/wyoming`
-- **One language per pipeline**: Home Assistant does not switch language inside a pipeline, hence one assistant per language; a room node maps a wake word to each
+- **One language per pipeline**: Home Assistant does not switch language inside a pipeline, hence one assistant per language; a room node maps a wake word to each ("Hey Jarvis" Swedish, "Hey Mycroft" English). The Voice Preview Edition has two slots, so a third language would need a third wake word it cannot hold
 - **Components** built into Home Assistant here: the default set, `wyoming`, `esphome`, `assist_pipeline`, `ollama`, `mcp`, `music_assistant`, `radio_browser`, `hue`, `shelly`. An integration that is not in the list cannot be added from the UI; add it to `extraComponents`
 - Home Assistant is built on the host with this component set (not in the binary cache): the first build takes a while
 - Home Assistant listens on loopback only; nginx (`my.reverse-proxy`) serves it with the tailnet allow-list. Automations, scripts and scenes made in the UI are kept in the state directory (`automations.yaml` etc.)

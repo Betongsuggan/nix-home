@@ -451,6 +451,12 @@ let
         type = types.str;
         description = "Name of this language's voice assistant in Home Assistant.";
       };
+      wakeWord = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "Hey Jarvis";
+        description = "The wake word that calls this language's assistant on a room node, as the node offers it (the Voice Preview Edition: Okay Nabu, Hey Jarvis, Hey Mycroft). A node has two wake word slots: its own language takes the first, the next language with a wake word the second.";
+      };
       ttsLanguage = mkOption {
         type = types.str;
         description = "The voice's language as Piper names it (`sv_SE`).";
@@ -505,6 +511,7 @@ in
               }
           );
           assistant = "Svenska";
+          wakeWord = "Hey Jarvis";
           ttsLanguage = "sv_SE";
           sttPort = 10300;
           ttsPort = 10200;
@@ -513,6 +520,7 @@ in
           sttModel = "base";
           voice = "en_US-kristin-medium";
           assistant = "English";
+          wakeWord = "Hey Mycroft";
           ttsLanguage = "en_US";
           sttPort = 10301;
           ttsPort = 10201;
@@ -1334,14 +1342,27 @@ in
 
     # A registered node: its connection, and which assistant and wake word
     # it uses. Home Assistant connects out to it (ESPHome's API port)
+    # A node has two slots, each a wake word and the assistant it calls: the
+    # node's own language takes the first, the next language with a wake
+    # word the second ("Hey Jarvis" in Swedish, "Hey Mycroft" in English).
+    # The node's `wakeWord` overrides the first slot's wake word
     my.home-automation.provision.selects = mkMerge (
       mapAttrsToList (
         _: node:
-        {
-          ${(nodeEntities node).assistant} =
-            cfg.languages.${node.language or cfg.preferredLanguage}.assistant;
+        let
+          entities = nodeEntities node;
+          own = node.language or cfg.preferredLanguage;
+          second = findFirst (language: language != own && cfg.languages.${language}.wakeWord != null) null (
+            attrNames cfg.languages
+          );
+          wakeWord = node.wakeWord or cfg.languages.${own}.wakeWord;
+        in
+        { ${entities.assistant} = cfg.languages.${own}.assistant; }
+        // optionalAttrs (wakeWord != null) { ${entities.wakeWord} = wakeWord; }
+        // optionalAttrs (second != null) {
+          "${entities.assistant}_2" = cfg.languages.${second}.assistant;
+          "${entities.wakeWord}_2" = cfg.languages.${second}.wakeWord;
         }
-        // optionalAttrs (node ? wakeWord) { ${(nodeEntities node).wakeWord} = node.wakeWord; }
       ) cfg.nodes
     );
 

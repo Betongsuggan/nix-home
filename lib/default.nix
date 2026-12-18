@@ -310,7 +310,8 @@ let
   # which the module derives the node's entities in Home Assistant. Optional:
   # `language` (which assistant it uses; default the preferred one),
   # `speaker` (its name as a speaker for music) and
-  # `wakeWord` (as the device offers it, e.g. "Okay Nabu"). E.g.
+  # `wakeWord` (as the device offers it, e.g. "Okay Nabu"; default: its
+  # language's, my.voice-assistant.languages.<code>.wakeWord). E.g.
   #   kitchen = { type = "voice-node"; description = "..."; address = "192.168.50.x"; mac = "..."; };
   voiceNodes = lib.filterAttrs (_: d: (d.type or null) == "voice-node") devices;
 in
