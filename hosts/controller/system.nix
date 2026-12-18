@@ -459,9 +459,12 @@ in
         "sensor.*_plug_power"
         "sensor.*_plug_energy"
         "media_player.web_chrome_on_linux"
-        # The kitchen node as a speaker (Music Assistant's player of it), so
-        # "nästa låt", "pausa" and the volume reach what plays there
-        "media_player.home_assistant_voice_096cc1_media_player_2"
+        # The speakers (Music Assistant's players of them), so "nästa låt",
+        # "pausa" and the volume reach what plays there: the Denon in the
+        # kitchen and the soundbar. The kitchen node's own player is not: it
+        # answers, music plays on the Denon
+        "media_player.denon_home_150"
+        "media_player.soundbar"
       ];
       # The plug this host is powered through, should it ever be added
       neverExposed = [
@@ -476,15 +479,22 @@ in
         "todo.deck_ai_lab"
         "todo.deck_cloud_inventory"
         "todo.deck_device_inventory"
+        # The kitchen node as a player: music for the kitchen plays on the
+        # Denon, and an exposed node player would be a second "kitchen"
+        "media_player.home_assistant_voice_096cc1_media_player_2"
       ];
       aliases."media_player.web_chrome_on_linux" = [
         "datorn"
         "computer"
         "laptop"
       ];
-      aliases."media_player.home_assistant_voice_096cc1_media_player_2" = [
+      aliases."media_player.denon_home_150" = [
         "köket"
         "kitchen"
+      ];
+      aliases."media_player.soundbar" = [
+        "soundbaren"
+        "soundbar"
       ];
     };
   };
@@ -504,24 +514,23 @@ in
     # By URI: a search for the name finds other people's playlists first
     music.defaultMix = "ytmusic://playlist/RDTMAK5uy_kset8DisdE7LSD4TNjEVvrKRTmG7a56sY";
     # The names people say → Music Assistant's players in Home Assistant.
-    # Only the browser player until the room nodes are in
     music.speakers."datorn" = "media_player.web_chrome_on_linux";
-    # The kitchen node as Music Assistant hands it back (not the device's own
-    # media player, which is the same name without the _2)
-    music.speakers."köket" = "media_player.home_assistant_voice_096cc1_media_player_2";
+    # The Denon in the kitchen: music asked for at the kitchen node plays
+    # there, and it is turned down while the node answers (music_duck_kitchen)
+    music.speakers."köket" = "media_player.denon_home_150";
+    music.speakers."soundbaren" = "media_player.soundbar";
     music.defaultSpeaker = "media_player.web_chrome_on_linux";
     # The soundbar under the TV, over Google Cast (found by its Cast UUID;
     # registry: devices.soundbar). Declaring it switches the other Cast
     # devices Music Assistant finds off as players: the TV and a Chromecast.
-    # Its name for the assistant follows once its entity is known
     music.players.soundbaren = {
       provider = "chromecast";
       id = "8297455f-4b6e-3479-56aa-bbc156d7735d";
     };
     # The Denon Home 150 in the kitchen, over HEOS (by its HEOS player id,
     # `heos://player/get_players` on port 1255; registry:
-    # devices.kitchen-speaker). Music for the kitchen goes here once
-    # "köket" names its entity; the node keeps its own speaker for replies
+    # devices.kitchen-speaker). "köket" names it; the node keeps its own
+    # speaker for replies
     music.players.koket = {
       provider = "heos";
       id = "1397115356";
