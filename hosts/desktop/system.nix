@@ -20,13 +20,18 @@
       "sd_mod"
     ];
 
+    # The LTS kernel instead of the profile's zen: on zen 7.3.6 desktop hung
+    # resuming from suspend (2026-12-17, -18 and -19; pings answered, user
+    # space frozen) while 7.2 had resumed 8 times out of 8. 7.2 is gone from
+    # nixpkgs; 6.18 is the supported line nearest to it (card 239)
+    kernelPackages = pkgs.linuxPackages;
+
     # ryzen-smu for Ryzen CPU monitoring and control. 26.05's snapshot
-    # (2025-10-22) predates the zen 7.2 kernel the channel now ships (the
-    # cpuid helpers moved headers), so build unstable's source against the
-    # stable kernel.
+    # (2025-10-22) predates newer kernels (the cpuid helpers moved
+    # headers), so build unstable's source against the kernel in use
     extraModulePackages = [
-      (pkgs.linuxPackages_zen.ryzen-smu.overrideAttrs {
-        inherit (pkgs.unstable.linuxPackages_zen.ryzen-smu) src version;
+      (config.boot.kernelPackages.ryzen-smu.overrideAttrs {
+        inherit (pkgs.unstable.linuxPackages.ryzen-smu) src version;
       })
     ];
     kernelModules = [
