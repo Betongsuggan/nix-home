@@ -17,6 +17,7 @@ voiceprints people have enrolled, and Home Assistant is told who spoke.
 """
 
 import argparse
+import array
 import asyncio
 import io
 import json
@@ -43,6 +44,21 @@ LOG = logging.getLogger("speech-router")
 CONNECT_TIMEOUT = 0.4
 REMOTE_TIMEOUT = 10
 WAKE_EVERY = 120
+
+
+def describe_audio(start, chunks):
+    """How long a request's audio is and where the last loud tenth of a
+    second in it ends, e.g. "2.4 s, speech until 2.1 s". A request the node
+    cut off ends in speech; one heard whole ends in silence."""
+    audio = b"".join(chunk.audio for chunk in chunks)
+    seconds = len(audio) / (start.rate * start.width * start.channels)
+    if start.width != 2 or not audio:
+        return f"{seconds:.1f} s"
+    samples = array.array("h", audio)
+    frame = start.rate * start.channels // 10
+    peaks = [max(map(abs, samples[i : i + frame])) for i in range(0, len(samples), frame)]
+    loud = [i for i, peak in enumerate(peaks) if peak >= 0.1 * max(peaks)]
+    return f"{seconds:.1f} s, speech until {(loud[-1] + 1) / 10 if loud else 0:.1f} s"
 
 
 class Speakers:
@@ -228,6 +244,7 @@ class Router:
 
     async def transcribe(self, start, chunks, language):
         began = time.monotonic()
+        LOG.info("audio: %s", describe_audio(start, chunks))
         if await self.remote_answers():
             buffer = io.BytesIO()
             with wave.open(buffer, "wb") as file:
