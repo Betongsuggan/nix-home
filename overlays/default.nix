@@ -7,5 +7,6 @@ inputs: [
   (import ./framework-tool.nix)
   (import ./aws-cdk.nix)
   (import ./pam-fprint-grosshack.nix)
+  (import ./gnome-keyring.nix)
   (import ./niri.nix inputs)
 ]
