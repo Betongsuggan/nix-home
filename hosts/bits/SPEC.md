@@ -29,7 +29,8 @@ Work laptop for Birger Rydback at Bits: a **Framework Laptop 13 Pro** (Intel Cor
 - Household (`my.household`): `household add` asks about a person joining the home and writes them to `lib/household.json`; their login and accounts follow at controller's next rebuild. See `modules/household/SPEC.md`
 - SMB network share browsing in Thunar (GVFS + Avahi/mDNS discovery)
 - Steam gaming (`my.games`): Steam with Proton-GE in its compatibility list, MangoHud only for games launched with `mangohud %command%`, no store launchers or Wine prefix managers (`tools.enable = false`), no emulators. One GPU, so no `DRI_PRIME`. `gamemoderun %command%` in a game's launch options raises the ACPI platform profile to `performance` while it runs (`my.power-management.platformProfiles.gaming`). lsfg-vk frame generation is installed (`my.games.lsfg`, see `modules/games/SPEC.md`); games get it once they have a profile, none yet
-- Not on this machine for now (dropped for lightness, each one block to bring back): Battle.net, the Moonlight client, 3D printing/CAD (FreeCAD, PrusaSlicer, OpenSCAD), emulation, Syncthing, LocalSend
+- 3D printing (`my.printing-3d` with `cad.enable`, back since 2026-12-20): PrusaSlicer for the Prusa CORE One, OpenSCAD and FreeCAD for modelling. See `modules/printing-3d/SPEC.md`
+- Not on this machine for now (dropped for lightness, each one block to bring back): Battle.net, the Moonlight client, emulation, Syncthing, LocalSend
 - Colemak keyboard layout
 - Theming with the kanagawa scheme (`my.theming.scheme`: stylix apps, the editor's kanagawa.nvim, waybar/Hyprland colors) and Banana cursor
 - Editor: nvim (`modules/editor`) with Nix, Go, Kotlin and TypeScript support

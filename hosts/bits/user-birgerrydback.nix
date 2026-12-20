@@ -50,6 +50,11 @@
   my.network-monitor.enable = true;
   # Mod+Shift+R records a voice note into Nextcloud Notes and the Deck Inbox
   my.voice-notes.enable = true;
+  # PrusaSlicer for the CORE One, OpenSCAD and FreeCAD for modelling
+  my.printing-3d = {
+    enable = true;
+    cad.enable = true;
+  };
   my.terminal.backend = "kitty";
   # Swipe in from the right edge of the screen: notification panel
   my.window-manager.hyprland.touchscreen.enable = true;

@@ -27,7 +27,7 @@ in
       ]
       ++ optionals cfg.cad.enable [
         unstable.openscad-unstable # dev snapshot; unstable channel is months fresher
-        freecad-wayland # Qt-Wayland build for the Hyprland session
+        (callPackage ./freecad-appimage.nix { }) # 26.3; nixpkgs still has 1.1.4
       ];
   };
 }
