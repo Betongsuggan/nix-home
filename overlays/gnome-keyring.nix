@@ -9,4 +9,10 @@
   gnome-keyring = prev.gnome-keyring.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./gnome-keyring-open-session.patch ];
   });
+
+  # bitwarden-desktop runs its tests against gnome-keyring (nativeCheckInputs);
+  # the patched one would change its hash and force an Electron + Rust build
+  # from source. The tests don't need the fix, so they get the stock keyring
+  # and the package stays the one in cache.nixos.org.
+  bitwarden-desktop = prev.bitwarden-desktop.override { inherit (prev) gnome-keyring; };
 })
