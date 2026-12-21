@@ -721,6 +721,9 @@ in
 
           touchpad = {
             natural_scroll = false;
+            # Click with one finger = left, two = right, three = middle (instead of
+            # by where on the pad the click lands)
+            clickfinger_behavior = true;
             disable_while_typing = true;
             scroll_factor = 1.0;
           };

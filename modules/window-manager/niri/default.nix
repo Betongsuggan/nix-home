@@ -207,6 +207,7 @@ in
           touchpad = {
             tap = true;
             natural-scroll = false;
+            click-method = "clickfinger"; # 1/2/3 fingers = left/right/middle, as on Hyprland
             accel-profile = "flat";
           };
 
