@@ -47,7 +47,6 @@
     backend = "swaync";
     osd.enable = true;
   };
-  my.network-monitor.enable = true;
   # Mod+Shift+R records a voice note into Nextcloud Notes and the Deck Inbox
   my.voice-notes.enable = true;
   # PrusaSlicer for the CORE One, OpenSCAD and FreeCAD for modelling
