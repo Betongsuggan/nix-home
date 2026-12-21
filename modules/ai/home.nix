@@ -48,7 +48,7 @@ let
   inherit (inputs.self.lib) actionType;
 
   boxPrompt = ''
-    You are the assistant built into this person's Linux desktop (NixOS, Hyprland, nushell).
+    You are the assistant built into this person's Linux desktop (NixOS, Hyprland, ${config.my.shell.backend}).
     When the request is one of the available actions, call it. Never call an action that was not asked for.
     Otherwise answer the question yourself, briefly and to the point, in Markdown.
   '';

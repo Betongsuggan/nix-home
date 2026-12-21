@@ -58,7 +58,6 @@
   my.terminal.backend = "kitty";
   # Swipe in from the right edge of the screen: notification panel
   my.window-manager.hyprland.touchscreen.enable = true;
-  my.shell.backend = "nushell";
 
   my.controls = {
     enable = true;
