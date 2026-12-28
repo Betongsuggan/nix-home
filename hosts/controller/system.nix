@@ -280,6 +280,13 @@ in
     ];
   };
 
+  # Desktop hung resuming from suspend and stayed so for days (2026-12-17 to
+  # -19, again from about 12-22 to 12-28: 57 W at the plug, nothing
+  # answering), taking the voice assistant's language model with it. Cut
+  # and powered again by its plug after ten silent minutes; it boots only
+  # with its BIOS's "Restore on AC Power Loss" set to Power On
+  my.shelly-plug.revive.hosts = [ "desktop" ];
+
   my.git-server = {
     enable = true;
     repositories = [

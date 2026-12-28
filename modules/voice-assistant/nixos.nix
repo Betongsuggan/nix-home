@@ -358,6 +358,81 @@ let
       }
     ) commands;
 
+  # "Spela lite musik", "spela P3", "spela podden …": the requests to play
+  # that say what kind of thing they want, recognised by Home Assistant
+  # itself and handed to the same script the model calls. Before, every one
+  # went to the language model, so none worked while its host was away or
+  # hung (2026-12-28: "spela lite musik" failed after 60 s, desktop hung).
+  # Every trigger sentence that matches fires, so each has a prefix of its
+  # own and none is a bare "spela {media}" (that would also fire on "spela
+  # nästa låt"); a request without a kind ("spela Kent") still goes to the
+  # model, which tells a song from a station
+  musicPlay =
+    let
+      polite =
+        sentence: "[(kan du|skulle du kunna|jag vill|can you|could you|please|i want to)] ${sentence}";
+      play = "(spela|sätt på|sätta på|lyssna på|starta)";
+      kinds = {
+        mix = optionals (cfg.music.defaultMix != null) [
+          "${play} [(lite|någon|en|nån)] musik [tack]"
+          "(play|put on) [some] music [please]"
+        ];
+        radio = [
+          "${play} (radio|radion|radiokanalen|radiostationen|kanalen) {media} [tack]"
+          "(play|put on) [the] (radio|radio station|station) {media} [please]"
+        ];
+        podcast = [
+          "${play} (podden|podcasten|podcast|poddradion) {media} [tack]"
+          "(play|put on) [the] podcast {media} [please]"
+        ];
+        artist = [
+          "${play} [(musik|låtar|något|nåt)] (av|med) {media} [tack]"
+          "(play|put on) [(music|songs|something)] by {media} [please]"
+        ];
+      };
+    in
+    {
+      music_play = {
+        alias = "Musik: spela";
+        mode = "queued";
+        triggers =
+          mapAttrsToList (kind: sentences: {
+            trigger = "conversation";
+            id = kind;
+            command = map polite sentences;
+          }) (filterAttrs (_: s: s != [ ]) kinds)
+          # A station by its name alone ("spela P3"): one trigger each, the
+          # name is its id
+          ++ map (station: {
+            trigger = "conversation";
+            id = "station:${station}";
+            command = map polite [
+              "${play} ${station} [tack]"
+              "(play|put on) ${station} [please]"
+            ];
+          }) cfg.music.radioStations;
+        actions = [
+          {
+            variables = {
+              kind = "{{ 'radio' if trigger.id.startswith('station:') else trigger.id }}";
+              media = "{{ trigger.id[8:] if trigger.id.startswith('station:') else trigger.slots.media | default('') }}";
+            };
+          }
+          {
+            action = "script.play_music";
+            data = {
+              media = "{{ media }}";
+              media_type = "{{ kind }}";
+            };
+          }
+          # The music starts a few seconds later; one word says it was heard
+          {
+            set_conversation_response = "{{ 'Okay.' if trigger.sentence is match('(?i)(can you |could you |please |i want to )?(play|put on)') else 'Okej.' }}";
+          }
+        ];
+      };
+    };
+
   # ma-provision DECLARATION.json: sets up through Music Assistant's API what
   # its interface would otherwise be clicked for
   musicProvision = pkgs.writers.writePython3Bin "ma-provision" {
@@ -1318,6 +1393,7 @@ in
 
     my.home-automation.automations = mkMerge [
       (mkIf (cfg.music.enable && cfg.music.speakers != { }) musicControl)
+      (mkIf cfg.music.enable musicPlay)
       (mkIf cfg.music.enable musicDucking)
       # "Vem är jag?": answered from what the speech router heard, with no
       # language model, so it also shows whether recognition works
