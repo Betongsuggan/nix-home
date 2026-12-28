@@ -257,106 +257,10 @@ in
       default = cli;
       description = "The `plug-*` commands (the fleet dashboard runs them).";
     };
-
-    revive = {
-      hosts = mkOption {
-        type = types.listOf (types.enum (attrNames (filterAttrs (_: h: h ? plug) inputs.self.lib.hosts)));
-        default = [ ];
-        example = [ "desktop" ];
-        description = ''
-          Hosts (powered through a registry plug) that this host power-cycles
-          when they hang: the plug measures at least `minWatts` (awake, not
-          asleep or off) while SSH on the host's tailnet address has not
-          answered for `after` seconds. The host comes back only if its
-          firmware powers on when power returns (a BIOS setting, by hand).
-        '';
-      };
-      after = mkOption {
-        type = types.ints.positive;
-        default = 600;
-        description = "Seconds of awake-but-silent before the plug is cycled.";
-      };
-      minWatts = mkOption {
-        type = types.ints.positive;
-        default = 30;
-        description = "Power from which the host counts as awake (desktop: about 14 W suspended, 56-58 W hung, 70+ W idle).";
-      };
-    };
   };
 
   config = mkIf cfg.enable {
     environment.systemPackages = [ cli ];
-
-    # A host that hangs (desktop resuming from suspend, Deck 239: pings
-    # answered, every task frozen, for days) is cut and powered again by its
-    # plug. Silence alone is not enough (asleep is silent too): it has to
-    # draw awake power as well, and this host's own tailnet has to be up
-    systemd.services.plug-revive = mkIf (cfg.manage && cfg.revive.hosts != [ ]) {
-      description = "Power-cycle hosts that hang";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      path = [
-        pkgs.curl
-        pkgs.jq
-        config.services.tailscale.package
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        DynamicUser = true;
-        StateDirectory = "plug-revive";
-      };
-      script = ''
-        now=$(date +%s)
-        if [ "$(tailscale status --peers=false --json | jq -r .BackendState)" != Running ]; then
-          echo "this host's tailnet is not up: judging nobody"
-          exit 0
-        fi
-        banner() {
-          timeout 5 bash -c 'exec 3<>"/dev/tcp/$1/22" && IFS= read -r -t 4 line <&3 && [[ $line == SSH-* ]]' _ "$1" 2> /dev/null
-        }
-        revive() {
-          local host=$1 plug=$2 ip=$3 since cycled status on watts
-          local s="$STATE_DIRECTORY/$host"
-          status=$(curl -sSf -m 5 "http://$plug/rpc/Switch.GetStatus?id=0") \
-            || { echo "$host: plug $plug unreachable"; return 0; }
-          on=$(jq -r .output <<< "$status")
-          watts=$(jq -r '.apower | floor' <<< "$status")
-          if [ "$on" != true ] || [ "$watts" -lt ${toString cfg.revive.minWatts} ] || banner "$ip"; then
-            if [ -e "$s.since" ]; then echo "$host: fine again ($watts W)"; fi
-            rm -f "$s.since"
-            return 0
-          fi
-          if [ ! -e "$s.since" ]; then
-            echo "$now" > "$s.since"
-            echo "$host: draws $watts W but SSH at $ip does not answer; its plug is cycled if this lasts ${toString cfg.revive.after} s"
-          fi
-          since=$(cat "$s.since")
-          cycled=$(cat "$s.cycled" 2> /dev/null || echo 0)
-          if (( now - since >= ${toString cfg.revive.after} && now - cycled >= 3600 )); then
-            echo "$host: silent for $(( now - since )) s at $watts W: power-cycling it (plug $plug off, on again after 15 s)"
-            # The plug switches itself back on, whatever happens to this host
-            if curl -sSf -m 5 "http://$plug/rpc/Switch.Set?id=0&on=false&toggle_after=15" > /dev/null; then
-              echo "$now" > "$s.cycled"
-            fi
-            rm -f "$s.since"
-          fi
-        }
-      ''
-      + concatMapStrings (
-        host:
-        let
-          h = inputs.self.lib.hosts.${host};
-        in
-        "revive ${host} ${plugs.${h.plug}.address} ${h.tailnetIp}\n"
-      ) cfg.revive.hosts;
-    };
-    systemd.timers.plug-revive = mkIf (cfg.manage && cfg.revive.hosts != [ ]) {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "5min";
-        OnUnitActiveSec = "1min";
-      };
-    };
 
     # Time for the plugs: chrony answers the LAN, nothing else changes
     # (chrony replaces timesyncd as this host's own client).

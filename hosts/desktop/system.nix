@@ -314,19 +314,20 @@
     codeInterpreter.enable = true;
   };
 
-  # Auto-suspend after 30 idle minutes comes from the gaming-station profile.
-  # logind does not track the AI services (Ollama, ComfyUI, Speaches): a long
-  # generation can be cut by the suspend, and controller's wake-proxy makes
-  # recovery a client retry away.
-  #
-  # By day this host stays awake: it hears and speaks for the home's voice
-  # assistant and runs its language model, and controller alone is several
-  # times slower at the first two and cannot do the third. It wakes itself
-  # at 06:30 and the idle suspend applies again from 23:00 (about 73 W idle
-  # with the screens dark, 2026-12-17)
-  my.profiles.gaming-station.awakeHours = {
-    from = "06:30";
-    until = "23:00";
+  # Never asleep: this host is the voice assistant's ears, voice and
+  # language model. Every hang it has had began resuming from suspend
+  # (zen 7.3.6 on 2026-12-17, -18, -19, and again from about 12-22 to 12-28:
+  # pings answered, nothing else, until a power cycle), and each one took
+  # the assistant down with it. Not sleeping costs the nights it used to
+  # sleep through, about 0.45 kWh a night (73 W idle with the screens dark
+  # against 14 W asleep); the screens still go dark when idle. Suspend is
+  # refused outright, so neither the idle timer nor a menu reaches it
+  services.logind.settings.Login.IdleAction = "ignore";
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "no";
+    AllowHibernation = "no";
+    AllowHybridSleep = "no";
+    AllowSuspendThenHibernate = "no";
   };
 
   my.docker.enable = true;
