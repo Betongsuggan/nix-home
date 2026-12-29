@@ -262,28 +262,24 @@ in
       description = "Shelly plugs in Home Assistant (switch and power), by name → address. The plug of the host Home Assistant runs on is left out: something that can switch it can cut its own power.";
     };
 
+    # The printers' server (Prusa Connect Local, modules/printing-3d) through
+    # Prusa's own integration: state, progress, file, temperatures
     printer = {
-      address = mkOption {
+      url = mkOption {
         type = types.nullOr types.str;
         default =
           let
-            printers = filterAttrs (_: device: (device.type or null) == "printer") inputs.self.lib.devices;
+            connect = config.my.printing-3d.connect;
           in
-          if printers == { } then null else (head (attrValues printers)).address;
-        defaultText = literalExpression "the registry's printer";
-        description = "Address of the 3D printer (PrusaLink).";
+          if connect.enable then "http://127.0.0.1:${toString connect.port}" else null;
+        defaultText = literalExpression "Prusa Connect Local on this host (my.printing-3d.connect), on loopback";
+        description = "Address of the Prusa Connect Local server.";
       };
 
-      username = mkOption {
-        type = types.str;
-        default = "maker";
-        description = "PrusaLink's user (its default).";
-      };
-
-      passwordFile = mkOption {
+      tokenFile = mkOption {
         type = types.nullOr types.str;
         default = null;
-        description = "File with PrusaLink's password (the one its web page asks for). With it the printer is declared in Home Assistant: state, progress, temperatures.";
+        description = "File with an API credential of the server (`pcl_…`, made in its Settings → API credentials, scope operate). With it the server and its printers are declared in Home Assistant.";
       };
     };
 
@@ -343,8 +339,8 @@ in
         "hue"
         # Shelly plugs: switch and power
         "shelly"
-        # The 3D printer (PrusaLink) and the TV (webOS, local pairing)
-        "prusalink"
+        # The TV (webOS, local pairing); the 3D printer comes through Prusa
+        # Connect Local, a custom component (customComponents below)
         "webostv"
         # The robot vacuum over its local protocol (device token)
         "xiaomi_miio"
@@ -445,23 +441,27 @@ in
         # A plug may be unplugged
         optional = true;
       }) cfg.plugs
-      ++ optional (cfg.printer.address != null && cfg.printer.passwordFile != null) rec {
-        domain = "prusalink";
-        # Home Assistant stores the address with its scheme
-        match.host = "http://${cfg.printer.address}";
-        steps = [
-          {
-            inherit (match) host;
-            inherit (cfg.printer) username;
-            password.secret = "prusalink-password";
-          }
-        ];
-        # The printer is off more often than on
-        optional = true;
+      ++ optional (cfg.printer.url != null && cfg.printer.tokenFile != null) {
+        domain = "prusa_connect";
+        match.url = cfg.printer.url;
+        # Its dialogue: where the server runs (a menu), its address, how to
+        # sign in (a menu), the token
+        steps = {
+          user.next_step_id = "external";
+          external.url = cfg.printer.url;
+          auth.next_step_id = "token";
+          token.token.secret = "prusa-connect-token";
+        };
       };
 
-    my.home-automation.provision.secrets = mkIf (cfg.printer.passwordFile != null) {
-      prusalink-password = cfg.printer.passwordFile;
+    # The printer's PrusaLink entry, replaced by the server's (2026-12-29)
+    my.home-automation.provision.removedEntries = optional (cfg.printer.tokenFile != null) {
+      domain = "prusalink";
+      match.host = "http://${inputs.self.lib.devices.prusa-core-one.address}";
+    };
+
+    my.home-automation.provision.secrets = mkIf (cfg.printer.tokenFile != null) {
+      prusa-connect-token = cfg.printer.tokenFile;
     };
 
     services.home-assistant.config = {
@@ -525,7 +525,11 @@ in
       extraComponents = cfg.integrations;
       # Lamps that follow the day: colour temperature and brightness by the
       # sun, per room
-      customComponents = [ pkgs.home-assistant-custom-components.adaptive_lighting ];
+      customComponents = [
+        pkgs.home-assistant-custom-components.adaptive_lighting
+      ]
+      # The printers through their server (Prusa's integration, not in nixpkgs)
+      ++ optional (cfg.printer.url != null) (pkgs.callPackage ./prusa-connect-integration.nix { });
     };
   };
 }

@@ -83,7 +83,6 @@ in
   sops.secrets = {
     # The Nextcloud app password of Home Assistant's calendar connection
     "home-assistant-caldav-password".key = "services/home-assistant/caldav-password";
-    "home-assistant-prusalink-password".key = "services/home-assistant/prusalink-password";
     "vaultwarden-env" = {
       key = "services/vaultwarden-env";
       owner = "vaultwarden";
@@ -184,6 +183,7 @@ in
               "assistant"
               "music"
               "atuin"
+              "print"
             ]
           ++ [
             # Home-LAN devices, reachable from tailnet peers via the subnet
@@ -323,6 +323,7 @@ in
         "grafana.${domain}"
         config.my.search.domain
         config.my.atuin.server.domain
+        config.my.printing-3d.connect.domain
       ];
       vhosts.vaultwarden = {
         domain = "vault.${domain}";
@@ -371,10 +372,26 @@ in
         upstream = "http://127.0.0.1:${toString config.my.search.port}";
         extraConfig = tailnetOnly;
       };
+      # The printers' web app; uploads from PrusaSlicer and the browser
+      # up to the server's own limit (core.api.max_upload_size)
+      vhosts.print = {
+        inherit (config.my.printing-3d.connect) domain;
+        upstream = "http://127.0.0.1:${toString config.my.printing-3d.connect.port}";
+        extraConfig = tailnetOnly + "client_max_body_size 200m;\n";
+      };
     };
 
   # Metasearch for the fleet's browsers (modules/search/SPEC.md)
   my.search.enable = true;
+
+  # The printers' server, Prusa Connect Local (modules/printing-3d/SPEC.md):
+  # the web app at print.rydback.net, the printers dial this host's LAN address
+  my.printing-3d.connect = {
+    enable = true;
+    printerListener = {
+      inherit (self.lan) address interface;
+    };
+  };
 
   # Shell-history sync for the fleet (modules/atuin). Registration stays open
   # until the accounts exist, then goes back off
@@ -401,8 +418,10 @@ in
       longitude = 18.07;
     };
     priceArea = "SE3";
-    # The printer's state and progress (PrusaLink's password from the vault)
-    printer.passwordFile = config.sops.secrets."home-assistant-prusalink-password".path;
+    # The printers through Prusa Connect Local (my.printing-3d.connect below).
+    # Declared once its API credential is in the vault (modules/printing-3d/SPEC.md,
+    # "Home Assistant"); until then the PrusaLink entry made earlier stays:
+    #   printer.tokenFile = config.sops.secrets."home-assistant-prusa-connect-token".path;
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {
       enable = true;
@@ -454,6 +473,8 @@ in
         "sensor.nord_pool_*_next_price"
         "sensor.nord_pool_*_lowest_price"
         "sensor.nord_pool_*_highest_price"
+        # The printer is named "Prusa CORE One" in Prusa Connect, so its
+        # entities are sensor.prusa_core_one_*
         "sensor.prusa_core_one*"
         # What the plugs measure (never their switches)
         "sensor.*_plug_power"
@@ -705,7 +726,8 @@ in
       "/var/backups/kanidm"
     ]
     ++ config.my.immich.backupPaths
-    ++ config.my.voice-assistant.backupPaths;
+    ++ config.my.voice-assistant.backupPaths
+    ++ config.my.printing-3d.connect.backupPaths;
     excludes = [
       "**/.cache/**"
       "**/.thumbnails/**"

@@ -229,8 +229,8 @@ let
     #   .220-.229   voice nodes (kitchen .220, living room .221)
     #   .230-.239   media (the TV is still at .204)
 
-    # The 3D printer (PrusaLink on port 80); powered through the `printer`
-    # plug below
+    # The 3D printer, registered to Prusa Connect Local on controller
+    # (modules/printing-3d); powered through the `printer` plug below
     prusa-core-one = {
       type = "printer";
       description = "Prusa CORE One";
@@ -344,6 +344,13 @@ rec {
   search = {
     domain = "search.${domain}";
     url = "https://search.${domain}";
+  };
+
+  # The 3D printers' server, Prusa Connect Local (modules/printing-3d, on
+  # controller, tailnet only); PrusaSlicer sends prints there
+  printing = {
+    domain = "print.${domain}";
+    url = "https://print.${domain}";
   };
 
   # The shell-history sync server (modules/atuin, on controller, tailnet

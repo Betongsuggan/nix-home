@@ -13,20 +13,21 @@ let
 in
 {
   my.home-automation.automations = {
-    # The printer says so when a print is done (PrusaLink's state goes from
-    # printing to finished)
+    # The printer says so when a print is done: its state in Prusa Connect
+    # goes from printing to finished (the printer is named "Prusa CORE One"
+    # there, modules/printing-3d/SPEC.md)
     print_finished = {
       alias = "Säg till när en utskrift är klar";
       triggers = [
         {
           trigger = "state";
-          entity_id = "sensor.prusa_core_one";
+          entity_id = "sensor.prusa_core_one_state";
           from = "printing";
           to = "finished";
         }
       ];
       actions = [
-        (announce "Utskriften {{ states('sensor.prusa_core_one_filename') }} är klar.")
+        (announce "Utskriften {{ states('sensor.prusa_core_one_file') }} är klar.")
       ];
     };
 

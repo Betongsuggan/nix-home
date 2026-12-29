@@ -20,14 +20,14 @@ my.home-automation.enable = true;   # NixOS, on the host with my.voice-assistant
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | enable | bool | false | The integrations below in Home Assistant |
-| integrations | list of str | hue, shelly, prusalink, webostv, xiaomi_miio, mobile_app, smhi, nordpool, caldav, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface |
+| integrations | list of str | hue, shelly, webostv, xiaomi_miio, mobile_app, smhi, nordpool, caldav, mqtt, wake_on_lan | Device families Home Assistant can talk to; each device is then added in its interface. The printers come through the custom component `prusa_connect` (Prusa Connect (on-premise), `prusa-connect-integration.nix`), not this list |
 | location | null or `{ latitude; longitude; }` | null | The home, to a town's precision: Home Assistant's location and the SMHI forecast |
 | priceArea | null or string | null | Nord Pool price area |
 | plugs | attrs name → address | the registry's plugs without this host's | Shelly plugs in Home Assistant |
 | automations | attrs of attrs | `{ }` | The home's automations by id, as Home Assistant automations written in Nix |
 | sentences | attrs (language → file → content) | `{ }` | More ways of saying what Home Assistant understands by itself (custom sentences: `intents`, `lists`, `expansion_rules`), preferred over the built-in ones; no language model. Rendered to `custom_sentences/` in the state directory; a change restarts Home Assistant |
 | announce | function (read-only) | | `announce "text or template"`: the action that says something in the home |
-| printer.address / username / passwordFile | strings | the registry's printer / `maker` / null | The 3D printer over PrusaLink; declared when the password file is set |
+| printer.url / tokenFile | strings | Prusa Connect Local on this host (`my.printing-3d.connect`, loopback) / null | The printers through their server (state, progress, file, temperatures); declared when the token file is set. Replaces the PrusaLink entry, which `ha-provision` then removes |
 | provision.enable | bool | false | Apply the declaration below after every start |
 | provision.owner.{name,username,passwordFile,language} | strings | the operator; vault `services/home-assistant/owner-password`; `sv` | The owner account it logs in as, or creates on an empty instance |
 | provision.exposeNew | bool | false | Let Home Assistant expose new entities to the assistant by itself |
@@ -68,7 +68,7 @@ What it covers today, and what it does not:
 
 What the declaration does not name is left alone, so exposing something by hand still works; only `neverExposed` overrides a click.
 
-**Entries.** An integration added in the interface is a "config entry". `provision.entries` lists the ones that have to exist: the integration, what tells an entry apart (`match`: fields of its stored data, such as host and port), and the answers to its setup dialogue (`steps`). A missing one is created through that dialogue; an existing one is never changed or removed. Whether one exists is read from Home Assistant's own state file, because the API tells an entry's title but not its data, and two services of one kind share a title; for that the job runs as Home Assistant's user. `modules/voice-assistant` contributes its own entries (speech services, the fleet's tools, `llmUrl`). With `createEntries = false` missing entries are only reported: the way to check a declaration against entries made by hand before it may add anything.
+**Entries.** An integration added in the interface is a "config entry". `provision.entries` lists the ones that have to exist: the integration, what tells an entry apart (`match`: fields of its stored data, such as host and port), and the answers to its setup dialogue (`steps`). A menu page (Home Assistant's `menu` step) is answered with `{ next_step_id = "<option>"; }`. A missing one is created through that dialogue; an existing one is never changed or removed. Whether one exists is read from Home Assistant's own state file, because the API tells an entry's title but not its data, and two services of one kind share a title; for that the job runs as Home Assistant's user. `modules/voice-assistant` contributes its own entries (speech services, the fleet's tools, `llmUrl`). With `createEntries = false` missing entries are only reported: the way to check a declaration against entries made by hand before it may add anything.
 
 **Agents and assistants.** The language model's conversation agent (model, instructions, which tool sets) and the voice assistants (speech services, agent, language, voice, which one is the default) are the opposite of entries: their settings are the point, so they are kept equal to the declaration on every run, and a change made in the interface is put back. Change them in Nix (`my.voice-assistant.agent`, `languages`). `dryRun = true` prints the differences without applying them, which is how a declaration is first brought in line with a setup made by hand.
 
@@ -87,7 +87,7 @@ What the home does by itself is written in Nix and runs in Home Assistant with n
 ```nix
 my.home-automation.automations.print_finished = {
   alias = "Säg till när en utskrift är klar";
-  triggers = [ { trigger = "state"; entity_id = "sensor.prusa_core_one"; from = "printing"; to = "finished"; } ];
+  triggers = [ { trigger = "state"; entity_id = "sensor.prusa_core_one_state"; from = "printing"; to = "finished"; } ];
   actions = [ (config.my.home-automation.announce "Utskriften är klar.") ];
 };
 ```
@@ -105,7 +105,7 @@ Declared, set up by `ha-provision` when missing:
 | Weather (SMHI) | `location` | Also Home Assistant's own location (sun times). A town's coordinates are enough |
 | Electricity price (Nord Pool) | `priceArea` | `SE3` for Stockholm |
 | Shelly plugs | `plugs` | From the registry (`lib.plugs`), without the plug of this host. Their switches are not exposed to the assistant unless `provision.exposed` names them |
-| Printer (PrusaLink) | `printer.passwordFile` | Address from the registry (`lib.devices`, type `printer`), user `maker`, the password its web page asks for, from the vault. Optional: the printer is often off |
+| Printers (Prusa Connect Local) | `printer.tokenFile` | An API credential of the server (`pcl_…`), made once in its web app under Settings → API credentials with scope operate (Connect Local mints credentials only for a signed-in person, so this cannot be declared); vault key `services/home-assistant/prusa-connect-token` in `controller.yaml`. The setup dialogue is answered from the declaration: server elsewhere, its loopback address, paste a token |
 | Calendar (Nextcloud) | `provision.entries` in the host file | App password from the vault |
 
 Not declared yet:

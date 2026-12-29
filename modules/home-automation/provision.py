@@ -196,7 +196,8 @@ async def entries(session, declaration, dry):
         # discovered devices only when there are any)
         steps = entry["steps"]
         answered = 0
-        while result.get("type") == "form" and not result.get("errors") and answered < 10:
+        # A menu page is answered like a form, with `next_step_id`
+        while result.get("type") in ("form", "menu") and not result.get("errors") and answered < 10:
             page = result.get("step_id")
             if isinstance(steps, dict):
                 if page not in steps:
@@ -218,7 +219,7 @@ async def entries(session, declaration, dry):
             print(f"entry created: {label} ({result.get('title')})")
         else:
             # Left unfinished dialogues would pile up in the interface
-            if result.get("type") == "form":
+            if result.get("type") in ("form", "menu"):
                 await session.http.delete(f"{flows}/{result['flow_id']}", headers=headers)
             reason = result.get("errors") or result.get("reason") or result.get("message") or result
             print(f"entry NOT created: {label}: {reason}")
