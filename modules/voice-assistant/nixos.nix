@@ -29,6 +29,8 @@ let
     flakeIgnore = [
       "E501"
       "W503"
+      # black's slice spacing (`samples[i : i + frame]`)
+      "E203"
     ];
   } (builtins.readFile ./speech-router.py);
 
