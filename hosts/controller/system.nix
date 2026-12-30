@@ -420,7 +420,7 @@ in
     priceArea = "SE3";
     # The printers through Prusa Connect Local (my.printing-3d.connect below).
     # Declared once its API credential is in the vault (modules/printing-3d/SPEC.md,
-    # "Home Assistant"); until then the PrusaLink entry made earlier stays:
+    # "Home Assistant token"); until then the PrusaLink entry made earlier stays:
     #   printer.tokenFile = config.sops.secrets."home-assistant-prusa-connect-token".path;
     # What is otherwise clicked in Home Assistant, applied on every start
     provision = {

@@ -97,14 +97,47 @@ Local only admits it after someone approves its code; neither can be declared. T
    (Home Assistant's entity ids, the assistant's exposure and the print-finished announcement
    in `hosts/controller` follow from that name: `sensor.prusa_core_one_*`).
 
-### Home Assistant (manual token, once)
+### Home Assistant token (manual, once a year)
 
-Home Assistant reads the printers through Prusa's integration (`my.home-automation.printer`).
-Connect Local mints API credentials only for a signed-in person, so the token is made by
-hand and kept in the vault: Settings → API credentials → new, scope **operate**, then
-`services/home-assistant/prusa-connect-token` in the vault's `controller.yaml`, and in
-`hosts/controller/system.nix` the sops secret and `printer.tokenFile`. `ha-provision` then
-sets the integration up and removes the old PrusaLink entry.
+Home Assistant reads the printers through Prusa's integration (`my.home-automation.printer`),
+which needs an API credential of Connect Local. It can't be declared:
+
+- Connect Local mints a credential only for a signed-in **session**. A credential can't mint
+  another one (`POST /api/v1/auth/credentials`).
+- With Kanidm configured, its own password accounts are switched off: one deployment serves
+  one identity provider, so `admin create` plus a password login is refused. The only way to
+  sign in is the browser's OIDC login.
+- Home Assistant's other option, app pairing, also has to be approved by a person who is
+  signed in.
+
+Declaring the token would mean a unit doing Kanidm's OIDC login on its own (a Kanidm service
+account as the server's administrator). That was weighed on 2026-12-30 and not done. The
+credential lives at most 365 days (the web app's default is 90).
+
+**Setting it up** (also from scratch: after the printer is added, once controller is up):
+
+1. Sign in at `https://print.rydback.net`. Under Settings → API credentials, make a new
+   credential named `home-assistant`, with scope **operate** and the longest expiry (365 days).
+   The token is shown only once.
+2. Put it in nix-vault as `services/home-assistant/prusa-connect-token` in `controller.yaml`
+   (`sops controller.yaml`), commit and push the vault.
+3. In nix-home: update the `nix-vault` input (`nix flake update nix-vault`), and if they're
+   not there yet, declare the sops secret `home-assistant-prusa-connect-token`
+   (`key = "services/home-assistant/prusa-connect-token"`) and uncomment `printer.tokenFile` in
+   `hosts/controller/system.nix` (in that order: a sops secret missing from the vault fails
+   the activation). Rebuild controller.
+4. `ha-provision` sets up the integration (Prusa Connect, external server
+   `http://127.0.0.1:8771`, token) and removes the old PrusaLink entry. Check
+   `journalctl -u ha-provision -b`: the result should read `entry created: prusa_connect …`.
+
+**Restoring from backup** doesn't need a new token. The server's state (with the
+credential's hash) and Home Assistant's entry are both in the restic set, and the vault
+still has the token.
+
+**When it expires** (or is revoked), Home Assistant shows a repair to re-authenticate the
+Prusa Connect integration. Mint a new credential as in step 1, paste it into that repair
+(choose "token"), and replace the vault value too, so a from-scratch rebuild still works.
+`ha-provision` only creates missing entries and never updates an existing one's token.
 
 ### PrusaSlicer
 

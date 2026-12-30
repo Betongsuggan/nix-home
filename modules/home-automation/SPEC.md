@@ -105,7 +105,7 @@ Declared, set up by `ha-provision` when missing:
 | Weather (SMHI) | `location` | Also Home Assistant's own location (sun times). A town's coordinates are enough |
 | Electricity price (Nord Pool) | `priceArea` | `SE3` for Stockholm |
 | Shelly plugs | `plugs` | From the registry (`lib.plugs`), without the plug of this host. Their switches are not exposed to the assistant unless `provision.exposed` names them |
-| Printers (Prusa Connect Local) | `printer.tokenFile` | An API credential of the server (`pcl_…`), made once in its web app under Settings → API credentials with scope operate (Connect Local mints credentials only for a signed-in person, so this cannot be declared); vault key `services/home-assistant/prusa-connect-token` in `controller.yaml`. The setup dialogue is answered from the declaration: server elsewhere, its loopback address, paste a token |
+| Printers (Prusa Connect Local) | `printer.tokenFile` | An API credential of the server (`pcl_…`), made in its web app under Settings → API credentials with scope operate and a 365-day expiry, renewed yearly (Connect Local mints credentials only for a signed-in session and has no password accounts beside Kanidm, so this cannot be declared; steps in `modules/printing-3d/SPEC.md`); vault key `services/home-assistant/prusa-connect-token` in `controller.yaml`. The setup dialogue is answered from the declaration: server elsewhere, its loopback address, paste a token |
 | Calendar (Nextcloud) | `provision.entries` in the host file | App password from the vault |
 
 Not declared yet:
