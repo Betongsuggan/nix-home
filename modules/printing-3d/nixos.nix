@@ -81,16 +81,19 @@ let
       # Straight to Kanidm on loopback, with the name its certificate carries
       curl=(curl -sSf --resolve "${config.my.sso.domain}:${toString config.my.sso.port}:127.0.0.1")
 
-      # Kanidm's login: name, then mechanism, then password, one session
+      # Kanidm's login: name, then mechanism, then password, one session. The
+      # session is the signed auth-session-id cookie the first step sets; the
+      # body's bare sessionid is refused by the later steps.
+      jar=$(mktemp)
+      trap 'rm -f "$jar"' EXIT
       step() {
-        "''${curl[@]}" -H 'Content-Type: application/json' "$@" -d @- "$kanidm/v1/auth"
+        "''${curl[@]}" -b "$jar" -c "$jar" -H 'Content-Type: application/json' -d @- "$kanidm/v1/auth"
       }
-      session=$(jq -n '{step: {init2: {username: "idm_admin", issue: "token", privileged: false}}}' \
-        | step | jq -er '.sessionid')
-      jq -n '{step: {begin: "password"}}' | step -H "X-KANIDM-AUTH-SESSION-ID: $session" >/dev/null
+      jq -n '{step: {init2: {username: "idm_admin", issue: "token", privileged: false}}}' | step >/dev/null
+      jq -n '{step: {begin: "password"}}' | step >/dev/null
       token=$(jq -n --rawfile p ${config.my.sso.idmAdminPasswordFile} \
         '{step: {cred: {password: ($p | rtrimstr("\n"))}}}' \
-        | step -H "X-KANIDM-AUTH-SESSION-ID: $session" | jq -er '.state.success')
+        | step | jq -er '.state.success')
 
       subject=$("''${curl[@]}" -H "Authorization: Bearer $token" \
         "$kanidm/v1/person/${cfg.admin}" | jq -er '.attrs.uuid[0]')
